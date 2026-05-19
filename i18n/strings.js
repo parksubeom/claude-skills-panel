@@ -234,9 +234,11 @@ const STRINGS = {
 
     // Exec mode
     'exec.paste': 'Copy to clipboard',
+    'exec.auto': 'Auto-paste & send (mac/win/linux)',
     'exec.terminal': 'Run in terminal',
     'exec.modeTitle': 'Execution mode: {hint} (click to change)',
     'exec.prefixPaste': 'Copied',
+    'exec.prefixAuto': 'Sent',
     'exec.prefixTerminal': 'Terminal',
 
     // Toasts
@@ -508,9 +510,11 @@ const STRINGS = {
     'modal.report.topCount': '{count}회',
 
     'exec.paste': '클립보드만 복사',
+    'exec.auto': '붙여넣기+엔터 자동 (mac/win/linux)',
     'exec.terminal': '터미널 실행',
     'exec.modeTitle': '실행 방식: {hint} (클릭으로 변경)',
     'exec.prefixPaste': '복사',
+    'exec.prefixAuto': '자동 실행',
     'exec.prefixTerminal': '터미널',
 
     'toast.buddyName': '이름 저장: {name}',
@@ -779,9 +783,11 @@ const STRINGS = {
     'modal.report.topCount': '{count}回',
 
     'exec.paste': 'クリップボードにコピー',
+    'exec.auto': '自動ペースト & 送信 (mac/win/linux)',
     'exec.terminal': 'ターミナルで実行',
     'exec.modeTitle': '実行モード: {hint} (クリックで変更)',
     'exec.prefixPaste': 'コピー済',
+    'exec.prefixAuto': '送信済',
     'exec.prefixTerminal': 'ターミナル',
 
     'toast.buddyName': '名前を保存: {name}',
@@ -1050,9 +1056,11 @@ const STRINGS = {
     'modal.report.topCount': '{count} 次',
 
     'exec.paste': '复制到剪贴板',
+    'exec.auto': '自动粘贴并发送 (mac/win/linux)',
     'exec.terminal': '在终端运行',
     'exec.modeTitle': '执行方式:{hint} (点击切换)',
     'exec.prefixPaste': '已复制',
+    'exec.prefixAuto': '已发送',
     'exec.prefixTerminal': '终端',
 
     'toast.buddyName': '名称已保存:{name}',

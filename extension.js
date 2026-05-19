@@ -81,16 +81,74 @@ function stopBuddyActions() {
   }
 }
 
+// OS-level paste keystroke. Cmd+V (macOS) / Ctrl+V (Windows / Linux).
+// Optionally follows with Enter for fully autonomous send.
+//   - macOS: uses osascript (System Events)   → needs Accessibility permission
+//   - Windows: uses PowerShell SendKeys       → no permission prompt
+//   - Linux: uses xdotool if available        → must install xdotool
+function osKeystroke(withEnter) {
+  const cp = require('child_process');
+  if (process.platform === 'darwin') {
+    const script = withEnter
+      ? `tell application "System Events" to keystroke "v" using command down
+         delay 0.06
+         tell application "System Events" to keystroke return`
+      : `tell application "System Events" to keystroke "v" using command down`;
+    try {
+      cp.execFile('osascript', ['-e', script], { timeout: 2000 }, () => {});
+      return true;
+    } catch { return false; }
+  }
+  if (process.platform === 'win32') {
+    const cmd = withEnter
+      ? "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep -Milliseconds 60; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')"
+      : "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^v')";
+    try {
+      cp.execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', cmd], { timeout: 3000 }, () => {});
+      return true;
+    } catch { return false; }
+  }
+  if (process.platform === 'linux') {
+    // xdotool: not preinstalled on most distros — installs via apt/dnf/pacman
+    try {
+      cp.execFile('xdotool', ['key', 'ctrl+v'], { timeout: 1500 }, () => {});
+      if (withEnter) {
+        setTimeout(() => {
+          try { cp.execFile('xdotool', ['key', 'Return'], { timeout: 1500 }, () => {}); } catch {}
+        }, 60);
+      }
+      return true;
+    } catch { return false; }
+  }
+  return false;
+}
+
+async function tryFocus() {
+  const cmds = await vscode.commands.getCommands(true);
+  const focusCmd = cmds.find((c) => c === 'claude-vscode.focus' || c === 'claude-code.focus');
+  if (!focusCmd) return false;
+  try {
+    await vscode.commands.executeCommand(focusCmd);
+    await new Promise((r) => setTimeout(r, 120));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Dispatch slash skill execution.
 //   paste    → clipboard only (caller already wrote) — user pastes manually
-//   terminal → send to active terminal with newline (or create one if absent)
-// (The previous "auto" mode used osascript / SendKeys / xdotool to paste-and-Enter
-//  into the focused window. It was unreliable against the Claude Code extension's
-//  React-driven input, so it was removed in v0.39 in favor of the always-reliable
-//  paste + terminal pair.)
+//   auto     → focus + OS keystroke Cmd/Ctrl+V + Enter (fully autonomous)
+//   terminal → send to active terminal with newline
 async function dispatchExec(name, mode) {
   if (!mode || mode === 'paste' || mode === 'off') return;
   const text = '/' + name;
+  if (mode === 'auto') {
+    await tryFocus();
+    await new Promise((r) => setTimeout(r, 60));
+    osKeystroke(true);
+    return;
+  }
   if (mode === 'terminal') {
     let term = vscode.window.activeTerminal;
     if (!term) {
@@ -1050,13 +1108,14 @@ function renderHtml(webview, skills) {
     flex: 1;
     padding: 6px 4px;
     background: transparent;
-    color: var(--vscode-input-foreground);
+    color: var(--fg);
     border: none;
     outline: none;
-    font-size: 12px;
+    font-size: 13px;
+    font-weight: 600;
     font-family: inherit;
   }
-  .search::placeholder { color: var(--muted); letter-spacing: 1px; }
+  .search::placeholder { color: var(--muted); letter-spacing: 1px; font-weight: 500; }
   .group { margin-bottom: 18px; }
   .group header {
     display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
@@ -1064,13 +1123,13 @@ function renderHtml(webview, skills) {
   .group .group-icon { font-size: 16px; }
   .group h3 {
     margin: 0;
-    font-size: 12px;
-    font-weight: 400;
+    font-size: 13px;
+    font-weight: 700;
     letter-spacing: 1px;
     color: var(--accent);
-    text-shadow: 0 0 6px rgba(125, 211, 252, 0.4);
+    text-shadow: 0 0 8px rgba(125, 211, 252, 0.65);
   }
-  .group .sub { color: var(--muted); font-size: 11px; }
+  .group .sub { color: var(--muted); font-size: 11px; font-weight: 500; }
   .group .group-line {
     flex: 1; height: 1px;
     background: linear-gradient(to right, var(--frame) 0%, var(--frame) 70%, transparent 100%);
@@ -1218,7 +1277,7 @@ function renderHtml(webview, skills) {
   .skill:hover::before {
     animation: sparkle 0.6s ease-out;
   }
-  .skill.ghost { opacity: 0.55; filter: grayscale(0.4); }
+  .skill.ghost { opacity: 0.75; filter: grayscale(0.3); }
   .skill-icon { font-size: 32px; line-height: 1; filter: drop-shadow(0 1px 0 rgba(0,0,0,0.5)); }
   .skill-icon-img {
     width: 40px; height: 40px;
@@ -1226,12 +1285,12 @@ function renderHtml(webview, skills) {
     filter: drop-shadow(0 1px 0 rgba(0,0,0,0.6));
   }
   .skill-name {
-    font-size: 11px; font-weight: 600; color: var(--fg);
+    font-size: 12px; font-weight: 700; color: var(--fg);
     word-break: break-word; overflow: hidden;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
     letter-spacing: 0.2px;
   }
-  .skill-original { font-size: 9px; color: var(--muted); margin-top: -3px; }
+  .skill-original { font-size: 10px; color: var(--muted); margin-top: -3px; font-weight: 500; }
   .stars {
     position: absolute;
     bottom: 5px;
@@ -1584,9 +1643,9 @@ function renderHtml(webview, skills) {
     position: absolute;
     top: 4px;
     left: 4px;
-    font-size: 8px;
+    font-size: 10px;
     font-weight: 700;
-    padding: 1px 4px;
+    padding: 1px 5px;
     background: var(--frame-strong);
     color: var(--accent);
     border: 1px solid var(--accent);
@@ -1718,12 +1777,12 @@ function renderHtml(webview, skills) {
     position: absolute;
     top: 1px;
     left: 2px;
-    font-size: 8px;
+    font-size: 10px;
     font-weight: 700;
     color: var(--accent-2);
     background: var(--frame-strong);
     border: 1px solid var(--accent-2);
-    padding: 0 3px;
+    padding: 0 4px;
     line-height: 1.3;
     z-index: 2;
   }
@@ -1731,13 +1790,13 @@ function renderHtml(webview, skills) {
     font-size: 28px;
     letter-spacing: 0;
     color: var(--muted);
-    opacity: 0.4;
+    opacity: 0.75;
     line-height: 1;
     margin-top: 8px;
   }
   .qslot-label {
-    font-size: 11px;
-    font-weight: 600;
+    font-size: 12px;
+    font-weight: 700;
     color: var(--fg);
     word-break: break-word;
     overflow: hidden;
@@ -2131,7 +2190,7 @@ function renderHtml(webview, skills) {
   }
   .skill:hover .hover-card { opacity: 1; transition-delay: 0.08s; }
   .hover-name { font-weight: 700; color: var(--accent); margin-bottom: 4px; }
-  .hover-alias { color: var(--muted); font-weight: 400; font-size: 10px; }
+  .hover-alias { color: var(--fg); font-weight: 600; font-size: 11px; opacity: 0.85; }
   .hover-desc { color: #cbd5e1; margin-bottom: 6px; }
   .hover-source { color: #94a3b8; font-size: 10px; margin-bottom: 4px; }
   .hover-marketplace { color: var(--muted); }
@@ -2289,7 +2348,7 @@ function renderHtml(webview, skills) {
   }
   .market-card.installed { border-color: var(--good); }
   .market-name { font-weight: 700; color: var(--accent); font-size: 12px; }
-  .market-cat { color: var(--muted); font-weight: 400; font-size: 10px; }
+  .market-cat { color: var(--fg); font-weight: 600; font-size: 11px; opacity: 0.85; }
   .market-desc { color: #cbd5e1; font-size: 10px; line-height: 1.5; }
   .market-meta { color: var(--muted); font-size: 9px; display: flex; gap: 8px; align-items: center; }
   .market-meta code { background: var(--bg); padding: 2px 4px; }
@@ -2608,7 +2667,7 @@ function renderHtml(webview, skills) {
   .preview-size:empty { display: none; }
   .icon-actions { display: flex; flex-direction: column; gap: 4px; flex: 1; }
   .icon-actions .btn { text-align: center; }
-  .hint { color: var(--muted); font-size: 10px; font-weight: 400; }
+  .hint { color: var(--fg); font-size: 11px; font-weight: 600; opacity: 0.85; }
   .skill-icon-img.user-icon { image-rendering: auto; }
 
   .footer {
@@ -3168,30 +3227,29 @@ scanlinesBtn.addEventListener('click', () => {
   saveState();
 });
 
-// Exec mode cycle: paste → terminal → paste
-// (auto mode was removed in v0.39 — see dispatchExec comment in host.)
-const EXEC_MODES = ['paste', 'terminal'];
+// Exec mode cycle: paste → auto → terminal → paste
+const EXEC_MODES = ['paste', 'auto', 'terminal'];
 // 💬 in the terminal label signals "prompt is editable before send"
 // — terminal auto-fires through sendText, so the panel offers a pre-send edit modal.
-const EXEC_LABELS = { paste: '▶ Paste', terminal: '▶💬 Term' };
+const EXEC_LABELS = { paste: '▶ Paste', auto: '▶ Auto', terminal: '▶💬 Term' };
 const EXEC_NEXT_HINT = {
   paste: t('exec.paste'),
+  auto: t('exec.auto'),
   terminal: t('exec.terminal'),
 };
 const execBtn = document.getElementById('exec-mode-btn');
 function applyExecMode() {
   let m = STATE.execMode || 'paste';
-  // Migrate legacy 'auto' setting from earlier versions to 'paste'
-  if (m === 'auto' || m === 'off') { m = 'paste'; STATE.execMode = m; saveState(); }
+  if (m === 'off') { m = 'paste'; STATE.execMode = m; saveState(); }
   execBtn.textContent = EXEC_LABELS[m];
-  execBtn.classList.remove('mode-paste', 'mode-terminal');
+  execBtn.classList.remove('mode-paste', 'mode-auto', 'mode-terminal');
   execBtn.classList.add('mode-' + m);
   execBtn.title = t('exec.modeTitle', { hint: EXEC_NEXT_HINT[m] });
   // Terminal auto-fires through sendText — light up the per-card prompt
   // edit buttons so users can intervene before send.
   document.body.dataset.tplActive = (m === 'terminal') ? '1' : '0';
 }
-if (!STATE.execMode || STATE.execMode === 'off' || STATE.execMode === 'auto') STATE.execMode = 'paste';
+if (!STATE.execMode || STATE.execMode === 'off') STATE.execMode = 'paste';
 applyExecMode();
 execBtn.addEventListener('click', () => {
   const cur = STATE.execMode || 'off';
@@ -3705,7 +3763,7 @@ document.getElementById('prompt-modal-send').addEventListener('click', () => {
     setTimeout(() => element.classList.remove('copied'), 600);
     spawnRipple(element, evt);
   }
-  const prefix = ({ paste: t('exec.prefixPaste'), terminal: t('exec.prefixTerminal') })[STATE.execMode] || t('exec.prefixPaste');
+  const prefix = ({ paste: t('exec.prefixPaste'), auto: t('exec.prefixAuto'), terminal: t('exec.prefixTerminal') })[STATE.execMode] || t('exec.prefixPaste');
   showToast('▶ ' + prefix + ': /' + name);
   closePromptModal();
 });
@@ -3909,7 +3967,7 @@ function showAchvToast(a) {
 // ---- Quick Bar interactions ----
 function triggerSkill(name, file, opts) {
   vscode.postMessage({ type: 'copy', name, execMode: STATE.execMode || 'off' });
-  const prefix = ({ paste: t('exec.prefixPaste'), terminal: t('exec.prefixTerminal') })[STATE.execMode] || t('exec.prefixPaste');
+  const prefix = ({ paste: t('exec.prefixPaste'), auto: t('exec.prefixAuto'), terminal: t('exec.prefixTerminal') })[STATE.execMode] || t('exec.prefixPaste');
   showToast('▶ ' + prefix + ': /' + name);
   sfxCopy();
   if (opts && opts.element) {
@@ -4063,7 +4121,7 @@ document.querySelectorAll('.skill').forEach((el) => {
     sfxCopy();
     spawnRipple(el, e);
     setTimeout(() => el.classList.remove('copied'), 600);
-    const prefix = ({ paste: t('exec.prefixPaste'), terminal: t('exec.prefixTerminal') })[STATE.execMode] || t('exec.prefixPaste');
+    const prefix = ({ paste: t('exec.prefixPaste'), auto: t('exec.prefixAuto'), terminal: t('exec.prefixTerminal') })[STATE.execMode] || t('exec.prefixPaste');
     showToast('▶ ' + prefix + ': /' + name);
   });
   el.addEventListener('contextmenu', (e) => {
@@ -4176,7 +4234,7 @@ search.addEventListener('keydown', (e) => {
       const name = slash.replace(/^\\//, '');
       vscode.postMessage({ type: 'copy', name, execMode: STATE.execMode || 'off' });
       sfxCopy();
-      const prefix = ({ paste: t('exec.prefixPaste'), terminal: t('exec.prefixTerminal') })[STATE.execMode] || t('exec.prefixPaste');
+      const prefix = ({ paste: t('exec.prefixPaste'), auto: t('exec.prefixAuto'), terminal: t('exec.prefixTerminal') })[STATE.execMode] || t('exec.prefixPaste');
       showToast('▶ ' + prefix + ': /' + name);
       return;
     }
@@ -4410,6 +4468,10 @@ class SkillsViewProvider {
           if (!term) term = vscode.window.createTerminal('Claude');
           term.show(true);
           term.sendText(finalText, true);
+        } else if (mode === 'auto') {
+          await tryFocus();
+          await new Promise((r) => setTimeout(r, 80));
+          osKeystroke(true);
         }
         // Usage still attributes to the underlying skill name
         const result = userConfig.recordUsage(msg.name);
@@ -4518,7 +4580,8 @@ class SkillsViewProvider {
         }
       } else if (msg.type === 'runRawCommand' && typeof msg.command === 'string') {
         // Dispatched by onboarding "install superpowers" button.
-        // Routes the literal slash command to clipboard or active terminal.
+        // Routes the literal slash command to wherever the user's exec mode
+        // says: clipboard, auto-paste, or active terminal.
         const text = msg.command;
         await vscode.env.clipboard.writeText(text);
         const cfg = userConfig.read();
@@ -4532,6 +4595,10 @@ class SkillsViewProvider {
           if (!term) term = vscode.window.createTerminal('Claude');
           term.show(true);
           term.sendText(text, true);
+        } else if (mode === 'auto') {
+          await tryFocus();
+          await new Promise((r) => setTimeout(r, 80));
+          osKeystroke(true);
         }
         // For 'paste' mode, the clipboard write above is enough — user pastes manually.
       } else if (msg.type === 'copyWeeklyMarkdown' && typeof msg.markdown === 'string') {
