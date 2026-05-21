@@ -948,7 +948,7 @@ function renderHtml(webview, skills) {
     --bg: #0e1018;
     --bg-2: #161a26;
     --fg: #e4e7ed;
-    --muted: #8a93a6;
+    --muted: #b8c2d6;
     --frame: #5a6273;
     --frame-strong: #2c3140;
     --tile-bg: #1f2533;
@@ -966,7 +966,7 @@ function renderHtml(webview, skills) {
     --bg: #1a0f08;
     --bg-2: #2a1810;
     --fg: #ffb454;
-    --muted: #8a6939;
+    --muted: #d4a366;
     --frame: #8b5a2b;
     --frame-strong: #4a2c14;
     --tile-bg: #2e1b0f;
@@ -984,7 +984,7 @@ function renderHtml(webview, skills) {
     --bg: #0f380f;
     --bg-2: #306230;
     --fg: #9bbc0f;
-    --muted: #467246;
+    --muted: #7ba328;
     --frame: #467246;
     --frame-strong: #1a3a1a;
     --tile-bg: #1c4a1c;
@@ -1030,10 +1030,10 @@ function renderHtml(webview, skills) {
       to bottom,
       transparent 0px,
       transparent 2px,
-      rgba(0, 0, 0, 0.18) 3px,
-      rgba(0, 0, 0, 0.18) 3px
+      rgba(0, 0, 0, 0.10) 3px,
+      rgba(0, 0, 0, 0.10) 3px
     );
-    opacity: 0.6;
+    opacity: 0.35;
     mix-blend-mode: multiply;
   }
   body.no-scanlines::before { display: none; }
@@ -1129,7 +1129,7 @@ function renderHtml(webview, skills) {
     color: var(--accent);
     text-shadow: 0 0 8px rgba(125, 211, 252, 0.65);
   }
-  .group .sub { color: var(--muted); font-size: 11px; font-weight: 500; }
+  .group .sub { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.3px; }
   .group .group-line {
     flex: 1; height: 1px;
     background: linear-gradient(to right, var(--frame) 0%, var(--frame) 70%, transparent 100%);
@@ -1290,7 +1290,7 @@ function renderHtml(webview, skills) {
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
     letter-spacing: 0.2px;
   }
-  .skill-original { font-size: 10px; color: var(--muted); margin-top: -3px; font-weight: 500; }
+  .skill-original { font-size: 11px; color: var(--muted); margin-top: -3px; font-weight: 700; letter-spacing: 0.2px; }
   .stars {
     position: absolute;
     bottom: 5px;
@@ -1401,8 +1401,9 @@ function renderHtml(webview, skills) {
     text-align: center;
     padding: 32px 12px;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 12px;
     letter-spacing: 0.4px;
+    font-weight: 600;
   }
   .buddy-yard-btn {
     display: none;
@@ -1413,7 +1414,8 @@ function renderHtml(webview, skills) {
     border: 2px solid var(--accent);
     padding: 6px 12px;
     font-family: inherit;
-    font-size: 10px;
+    font-size: 12px;
+    font-weight: 700;
     cursor: pointer;
     letter-spacing: 0.4px;
   }
@@ -1777,7 +1779,7 @@ function renderHtml(webview, skills) {
     position: absolute;
     top: 1px;
     left: 2px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     color: var(--accent-2);
     background: var(--frame-strong);
@@ -1785,12 +1787,14 @@ function renderHtml(webview, skills) {
     padding: 0 4px;
     line-height: 1.3;
     z-index: 2;
+    text-shadow: 0 0 4px rgba(245, 158, 11, 0.6);
   }
   .qslot-empty-label {
-    font-size: 28px;
+    font-size: 32px;
     letter-spacing: 0;
     color: var(--muted);
-    opacity: 0.75;
+    opacity: 1;
+    font-weight: 700;
     line-height: 1;
     margin-top: 8px;
   }
@@ -1902,7 +1906,7 @@ function renderHtml(webview, skills) {
     padding: 8px 4px;
     text-align: center;
   }
-  .buddy-stat .stat-label { font-size: 10px; color: var(--muted); }
+  .buddy-stat .stat-label { font-size: 11px; color: var(--muted); font-weight: 700; }
   .buddy-stat .stat-value {
     font-size: 18px;
     color: var(--accent);
@@ -1937,9 +1941,10 @@ function renderHtml(webview, skills) {
     color: var(--muted);
     text-align: center;
     line-height: 20px;
-    font-size: 10px;
+    font-size: 11px;
     font-family: inherit;
     letter-spacing: 0.4px;
+    font-weight: 700;
     transition: all 0.1s;
     flex-shrink: 0;
     white-space: nowrap;
@@ -1991,13 +1996,13 @@ function renderHtml(webview, skills) {
   .achv.locked { opacity: 0.4; filter: grayscale(0.7); }
   .achv-icon { font-size: 26px; line-height: 1; margin-bottom: 4px; }
   .achv-name { font-size: 11px; font-weight: 700; color: var(--fg); margin-bottom: 2px; }
-  .achv-desc { font-size: 9px; color: var(--muted); line-height: 1.3; }
+  .achv-desc { font-size: 11px; color: var(--muted); line-height: 1.35; font-weight: 600; }
   .achv-tag {
     position: absolute;
     top: 2px; right: 2px;
     background: var(--accent-2);
     color: #1a1f2c;
-    font-size: 8px;
+    font-size: 10px;
     font-weight: 700;
     padding: 1px 4px;
     border: 1px solid #c2410c;
@@ -2017,7 +2022,7 @@ function renderHtml(webview, skills) {
     padding: 8px;
     text-align: center;
   }
-  .stat-label { font-size: 9px; color: var(--muted); letter-spacing: 0.5px; }
+  .stat-label { font-size: 11px; color: var(--muted); letter-spacing: 0.5px; font-weight: 700; }
   .stat-value {
     font-size: 22px;
     color: var(--accent-2);
@@ -2028,7 +2033,7 @@ function renderHtml(webview, skills) {
   }
   .stat-unit { font-size: 11px; color: var(--muted); margin-left: 2px; }
   .report-section { margin-bottom: 14px; }
-  .report-title { font-size: 10px; color: var(--accent); margin-bottom: 6px; letter-spacing: 0.5px; }
+  .report-title { font-size: 12px; color: var(--accent); margin-bottom: 6px; letter-spacing: 0.5px; font-weight: 700; }
   .day-bars {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
