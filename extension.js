@@ -353,6 +353,58 @@ function loadAllSkills() {
   return all;
 }
 
+// Build a starter SKILL.md body from a chosen template. `name` is already
+// validated as kebab-case; `description` is serialized JSON-style so any
+// character stays YAML-safe (JSON double-quoted scalars are valid YAML).
+function buildSkillMarkdown(template, name, description) {
+  const desc = (description && description.trim()) || 'TODO: describe what this skill does';
+  const fm = `---\nname: ${name}\ndescription: ${JSON.stringify(desc)}\n---\n\n`;
+  if (template === 'workflow') {
+    return fm + `# ${name}
+
+Use this skill for a repeatable, multi-step task.
+
+## When to use
+- Trigger phrases: "...", "..."
+
+## Steps
+1. **Gather context** — read the relevant files/state first.
+2. **Do the work** — make the change, keeping edits minimal.
+3. **Verify** — run tests / typecheck / a quick manual check.
+4. **Report** — summarize what changed and why.
+
+## Notes
+- Match the surrounding code's conventions.
+`;
+  }
+  if (template === 'review') {
+    return fm + `# ${name}
+
+A checklist this skill runs before shipping a change.
+
+## Checklist
+- [ ] Correctness — the logic does what it claims
+- [ ] Edge cases — nulls, empties, and boundaries are handled
+- [ ] Tests — new behavior is covered
+- [ ] Naming & readability — matches the surrounding style
+- [ ] No dead code or leftover debug output
+
+## Output
+Report findings grouped by severity (high / medium / low), most severe first.
+`;
+  }
+  // blank (default)
+  return fm + `# ${name}
+
+Describe what this skill does and when Claude should use it.
+
+## Instructions
+
+1. First step
+2. Second step
+`;
+}
+
 // `label` is an i18n key; sub-text is path-like and stays as-is across locales.
 const GROUP_LABELS = {
   user: { labelKey: 'group.user.label', sub: '~/.claude/skills', emoji: '📁' },
@@ -1929,6 +1981,17 @@ function renderHtml(webview, skills) {
     flex-shrink: 0;
   }
   .meta-btn:hover { border-color: var(--accent-2); transform: translateY(-1px); }
+  /* Primary creation CTA — accent-tinted so it reads as the "add" action */
+  .new-skill-btn {
+    color: var(--accent);
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+  .new-skill-btn:hover {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+  }
 
   /* exec mode toggle */
   .exec-mode-btn {
@@ -1969,8 +2032,9 @@ function renderHtml(webview, skills) {
     background: var(--frame-strong);
   }
 
-  /* Wide modal */
-  .modal-wide { width: 540px; max-height: 80vh; overflow-y: auto; }
+  /* Wide modal — capped at 720px on wide screens, never wider than the
+     panel viewport on narrow/docked ones (prevents left-edge clipping). */
+  .modal-wide { width: 540px; max-width: min(720px, 100%); max-height: 80vh; overflow-y: auto; }
   .modal-wide h4 { color: var(--accent-2); margin-bottom: 12px; }
 
   /* Achievements grid */
@@ -2323,8 +2387,7 @@ function renderHtml(webview, skills) {
   }
   .tlm-banner-text { flex: 1; }
 
-  /* Marketplace browser modal */
-  .modal-wide { max-width: 720px; }
+  /* Marketplace browser modal — width/cap defined once on .modal-wide above */
   .market-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
   .market-search {
     flex: 1; min-width: 200px;
@@ -2514,6 +2577,8 @@ function renderHtml(webview, skills) {
     background: rgba(0,0,0,0.6);
     display: none;
     align-items: center; justify-content: center;
+    padding: 16px;
+    overflow-y: auto;
     z-index: 200;
   }
   .modal-bg.show { display: flex; }
@@ -2523,7 +2588,7 @@ function renderHtml(webview, skills) {
     border-radius: 8px;
     padding: 18px;
     width: 320px;
-    max-width: 90vw;
+    max-width: 100%;
     box-shadow: 0 6px 0 rgba(0,0,0,0.5), 0 0 20px rgba(245,158,11,0.3);
   }
   .modal h4 { margin: 0 0 12px 0; color: var(--accent-2); font-size: 13px; }
@@ -2738,6 +2803,7 @@ function renderHtml(webview, skills) {
       <span class="bracket-r">]</span>
     </div>
     <div class="toolbar-buttons">
+      <button class="meta-btn new-skill-btn" id="new-skill-btn" title="${t('toolbar.newSkill')}">✚</button>
       <button class="meta-btn" id="achv-btn" title="${t('toolbar.achievements')}">🏆</button>
       <button class="meta-btn" id="report-btn" title="${t('toolbar.weeklyReport')}">📊</button>
       <button class="meta-btn" id="groups-btn" title="${t('toolbar.groups')}">📁</button>
@@ -2900,6 +2966,27 @@ function renderHtml(webview, skills) {
       <div id="market-list" class="market-list"></div>
       <div class="modal-actions">
         <button class="btn" id="market-close">${t('modal.market.close')}</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="new-skill-bg">
+    <div class="modal">
+      <h4>${t('modal.newSkill.title')}</h4>
+      <label>${t('modal.newSkill.nameLabel')}</label>
+      <input type="text" id="new-skill-name" placeholder="${t('modal.newSkill.namePh')}" autocomplete="off" spellcheck="false" />
+      <label>${t('modal.newSkill.descLabel')}</label>
+      <input type="text" id="new-skill-desc" placeholder="${t('modal.newSkill.descPh')}" autocomplete="off" />
+      <label>${t('modal.newSkill.templateLabel')}</label>
+      <select id="new-skill-template" class="m-select" style="width: 100%;">
+        <option value="blank">${t('modal.newSkill.tpl.blank')}</option>
+        <option value="workflow">${t('modal.newSkill.tpl.workflow')}</option>
+        <option value="review">${t('modal.newSkill.tpl.review')}</option>
+      </select>
+      <div class="hint" style="margin-top: 8px;">${t('modal.newSkill.hint')}</div>
+      <div class="modal-actions">
+        <button class="btn" id="new-skill-cancel">${t('modal.newSkill.cancelBtn')}</button>
+        <button class="btn btn-primary" id="new-skill-create">${t('modal.newSkill.createBtn')}</button>
       </div>
     </div>
   </div>
@@ -4354,6 +4441,42 @@ if (marketSearchInput) marketSearchInput.addEventListener('input', renderMarketL
 if (marketCatSel) marketCatSel.addEventListener('change', renderMarketList);
 if (marketInstalledOnly) marketInstalledOnly.addEventListener('change', renderMarketList);
 
+// ---- New skill (create SKILL.md from a template) ----
+const newSkillBg = document.getElementById('new-skill-bg');
+const newSkillBtn = document.getElementById('new-skill-btn');
+const newSkillName = document.getElementById('new-skill-name');
+const newSkillDesc = document.getElementById('new-skill-desc');
+const newSkillTemplate = document.getElementById('new-skill-template');
+function closeNewSkill() { if (newSkillBg) newSkillBg.classList.remove('show'); }
+if (newSkillBtn) newSkillBtn.addEventListener('click', () => {
+  if (newSkillName) newSkillName.value = '';
+  if (newSkillDesc) newSkillDesc.value = '';
+  newSkillBg.classList.add('show');
+  sfxOpen();
+  setTimeout(() => { if (newSkillName) newSkillName.focus(); }, 30);
+});
+const newSkillCancel = document.getElementById('new-skill-cancel');
+if (newSkillCancel) newSkillCancel.addEventListener('click', closeNewSkill);
+if (newSkillBg) newSkillBg.addEventListener('click', (e) => { if (e.target === newSkillBg) closeNewSkill(); });
+function submitNewSkill() {
+  const name = (newSkillName && newSkillName.value || '').trim();
+  const description = (newSkillDesc && newSkillDesc.value || '').trim();
+  const template = (newSkillTemplate && newSkillTemplate.value) || 'blank';
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) {
+    showToast(t('toast.skillNameInvalid'));
+    if (newSkillName) newSkillName.focus();
+    return;
+  }
+  vscode.postMessage({ type: 'createSkill', name, description, template });
+  sfxClick();
+  closeNewSkill();
+}
+const newSkillCreate = document.getElementById('new-skill-create');
+if (newSkillCreate) newSkillCreate.addEventListener('click', submitNewSkill);
+[newSkillName, newSkillDesc].forEach((el) => {
+  if (el) el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitNewSkill(); } });
+});
+
 // ---- Settings (export/import + telemetry) ----
 const settingsBg = document.getElementById('settings-bg');
 const settingsBtn = document.getElementById('settings-btn');
@@ -4723,6 +4846,39 @@ class SkillsViewProvider {
           v.webview.postMessage({ type: 'iconPicked', name: msg.name, uri });
         }
         // Don't refresh() here — would wipe open modal
+      } else if (msg.type === 'createSkill' && typeof msg.name === 'string') {
+        const name = msg.name.trim();
+        // Defense-in-depth: re-validate server-side. kebab-case only, which
+        // also blocks path traversal (no dots, slashes, or separators).
+        if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) {
+          for (const v of this.views) v.webview.postMessage({ type: 'toast', key: 'toast.skillNameInvalid' });
+          return;
+        }
+        const home = os.homedir();
+        const dir = path.join(home, '.claude', 'skills', name);
+        const file = path.join(dir, 'SKILL.md');
+        if (fs.existsSync(file)) {
+          for (const v of this.views) v.webview.postMessage({ type: 'toast', key: 'toast.skillExists' });
+          return;
+        }
+        try {
+          fs.mkdirSync(dir, { recursive: true });
+          const body = buildSkillMarkdown(
+            msg.template,
+            name,
+            typeof msg.description === 'string' ? msg.description : ''
+          );
+          fs.writeFileSync(file, body, 'utf8');
+          const doc = await vscode.workspace.openTextDocument(file);
+          await vscode.window.showTextDocument(doc);
+          for (const v of this.views) v.webview.postMessage({ type: 'toast', key: 'toast.skillCreated' });
+          // The **/SKILL.md watcher auto-refreshes; nudge as a fallback in
+          // case the workspace watcher doesn't cover ~/.claude.
+          clearTimeout(this._copyRefreshTimer);
+          this._copyRefreshTimer = setTimeout(() => this.refresh(), 400);
+        } catch (e) {
+          vscode.window.showErrorMessage('Skill create failed: ' + (e && e.message ? e.message : String(e)));
+        }
       }
     });
   }
