@@ -405,6 +405,34 @@ Describe what this skill does and when Claude should use it.
 `;
 }
 
+// Build the natural-language prompt sent to the terminal so Claude Code
+// itself drafts the SKILL.md. `name` is validated kebab-case; the chosen
+// template becomes a structural style hint.
+function buildDraftPrompt(name, description, template) {
+  const styleHint =
+    template === 'workflow'
+      ? "Structure the body as a step-by-step workflow with a '## When to use' section and a numbered '## Steps' section."
+      : template === 'review'
+        ? "Structure the body as a review checklist with checkbox items and an '## Output' section."
+        : '';
+  const purpose = (description && description.trim())
+    ? description.trim()
+    : `infer a useful purpose from the name "${name}"`;
+  return [
+    `Create a new Claude Code skill file at ~/.claude/skills/${name}/SKILL.md.`,
+    ``,
+    `Begin the file with YAML frontmatter:`,
+    `---`,
+    `name: ${name}`,
+    `description: (a concise one-line description)`,
+    `---`,
+    ``,
+    `Then write clear, actionable instructions. The skill should: ${purpose}.`,
+    styleHint,
+    `Create the directory if needed and write the file.`,
+  ].filter(Boolean).join('\n');
+}
+
 // `label` is an i18n key; sub-text is path-like and stays as-is across locales.
 const GROUP_LABELS = {
   user: { labelKey: 'group.user.label', sub: '~/.claude/skills', emoji: '📁' },
@@ -2034,7 +2062,10 @@ function renderHtml(webview, skills) {
 
   /* Wide modal — capped at 720px on wide screens, never wider than the
      panel viewport on narrow/docked ones (prevents left-edge clipping). */
-  .modal-wide { width: 540px; max-width: min(720px, 100%); max-height: 80vh; overflow-y: auto; }
+  .modal-wide { width: 540px; max-width: min(720px, 100%); min-height: min(300px, calc(100vh - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; }
+  /* Large base modals opt into the ~300px min-height floor (capped so it
+     never overflows a short panel). Small dialogs stay compact. */
+  .modal-tall { min-height: min(300px, calc(100vh - 32px)); }
   .modal-wide h4 { color: var(--accent-2); margin-bottom: 12px; }
 
   /* Achievements grid */
@@ -2589,6 +2620,13 @@ function renderHtml(webview, skills) {
     padding: 18px;
     width: 320px;
     max-width: 100%;
+    /* Fit the panel height: never taller than the viewport (minus the
+       .modal-bg 16px padding on each side), scroll internally when the
+       content overflows. The ~300px min-height floor is opt-in per large
+       modal via .modal-tall / .modal-wide — small dialogs (confirm,
+       prompt) stay compact. */
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
     box-shadow: 0 6px 0 rgba(0,0,0,0.5), 0 0 20px rgba(245,158,11,0.3);
   }
   .modal h4 { margin: 0 0 12px 0; color: var(--accent-2); font-size: 13px; }
@@ -2646,6 +2684,8 @@ function renderHtml(webview, skills) {
   }
   .btn:hover { border-color: var(--accent); }
   .btn-primary { background: var(--accent-2); color: #1a1f2c; border-color: #c2410c; font-weight: 600; }
+  .btn-draw { color: var(--accent); border-color: var(--accent); font-weight: 700; }
+  .btn-draw:hover { background: var(--accent); color: var(--bg); border-color: var(--accent); }
   .btn-danger { color: var(--bad); border-color: var(--bad); }
   .spark-search-input {
     width: 100%;
@@ -2971,7 +3011,7 @@ function renderHtml(webview, skills) {
   </div>
 
   <div class="modal-bg" id="new-skill-bg">
-    <div class="modal">
+    <div class="modal modal-tall">
       <h4>${t('modal.newSkill.title')}</h4>
       <label>${t('modal.newSkill.nameLabel')}</label>
       <input type="text" id="new-skill-name" placeholder="${t('modal.newSkill.namePh')}" autocomplete="off" spellcheck="false" />
@@ -2986,13 +3026,14 @@ function renderHtml(webview, skills) {
       <div class="hint" style="margin-top: 8px;">${t('modal.newSkill.hint')}</div>
       <div class="modal-actions">
         <button class="btn" id="new-skill-cancel">${t('modal.newSkill.cancelBtn')}</button>
+        <button class="btn btn-draw" id="new-skill-draw">${t('modal.newSkill.drawBtn')}</button>
         <button class="btn btn-primary" id="new-skill-create">${t('modal.newSkill.createBtn')}</button>
       </div>
     </div>
   </div>
 
   <div class="modal-bg" id="settings-bg">
-    <div class="modal">
+    <div class="modal modal-tall">
       <h4>${t('modal.settings.title')}</h4>
       <div class="settings-section">
         <label>${t('modal.settings.export')}</label>
@@ -4473,6 +4514,21 @@ function submitNewSkill() {
 }
 const newSkillCreate = document.getElementById('new-skill-create');
 if (newSkillCreate) newSkillCreate.addEventListener('click', submitNewSkill);
+function submitDraftSkill() {
+  const name = (newSkillName && newSkillName.value || '').trim();
+  const description = (newSkillDesc && newSkillDesc.value || '').trim();
+  const template = (newSkillTemplate && newSkillTemplate.value) || 'blank';
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) {
+    showToast(t('toast.skillNameInvalid'));
+    if (newSkillName) newSkillName.focus();
+    return;
+  }
+  vscode.postMessage({ type: 'draftSkill', name, description, template });
+  sfxClick();
+  closeNewSkill();
+}
+const newSkillDraw = document.getElementById('new-skill-draw');
+if (newSkillDraw) newSkillDraw.addEventListener('click', submitDraftSkill);
 [newSkillName, newSkillDesc].forEach((el) => {
   if (el) el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitNewSkill(); } });
 });
@@ -4879,6 +4935,29 @@ class SkillsViewProvider {
         } catch (e) {
           vscode.window.showErrorMessage('Skill create failed: ' + (e && e.message ? e.message : String(e)));
         }
+      } else if (msg.type === 'draftSkill' && typeof msg.name === 'string') {
+        const name = msg.name.trim();
+        if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) {
+          for (const v of this.views) v.webview.postMessage({ type: 'toast', key: 'toast.skillNameInvalid' });
+          return;
+        }
+        const prompt = buildDraftPrompt(
+          name,
+          typeof msg.description === 'string' ? msg.description : '',
+          msg.template
+        );
+        // Always copy to clipboard as a reliable fallback, then best-effort
+        // send to the active terminal so Claude Code drafts the file directly.
+        await vscode.env.clipboard.writeText(prompt);
+        let term = vscode.window.activeTerminal;
+        if (!term) {
+          const named = vscode.window.terminals.find((tt) => /claude/i.test(tt.name));
+          term = named || vscode.window.terminals[0];
+        }
+        if (!term) term = vscode.window.createTerminal('Claude');
+        term.show(true);
+        term.sendText(prompt, true);
+        for (const v of this.views) v.webview.postMessage({ type: 'toast', key: 'toast.skillDrafting' });
       }
     });
   }
