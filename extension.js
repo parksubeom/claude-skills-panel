@@ -2671,7 +2671,7 @@ function renderHtml(webview, skills) {
     flex: 1;
     line-height: 1.4;
   }
-  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+  .modal-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 14px; }
   .btn {
     all: unset;
     cursor: pointer;
@@ -2868,12 +2868,12 @@ function renderHtml(webview, skills) {
           <code class="onb-cmd">/plugin install superpowers@claude-plugins-official</code>
           <span class="onb-cta">${t('onboarding.step1.cta')} →</span>
         </button>
-        <div class="onb-card readonly">
+        <button class="onb-card" id="onb-create" type="button">
           <div class="onb-num">2</div>
           <div class="onb-h">${t('onboarding.step2.title')}</div>
           <div class="onb-d">${t('onboarding.step2.desc')}</div>
-          <code class="onb-cmd">~/.claude/commands/&lt;name&gt;.md</code>
-        </div>
+          <span class="onb-cta">✚ ${t('toolbar.newSkill')} →</span>
+        </button>
         <div class="onb-card readonly">
           <div class="onb-num">3</div>
           <div class="onb-h">${t('onboarding.step3.title')}</div>
@@ -2931,6 +2931,7 @@ function renderHtml(webview, skills) {
       </div>
       <div class="modal-actions">
         <button class="btn btn-danger" id="m-reset">${t('modal.edit.reset')}</button>
+        <button class="btn" id="m-export">📤 ${t('modal.edit.export')}</button>
         <button class="btn" id="m-cancel">${t('modal.edit.cancel')}</button>
         <button class="btn btn-primary" id="m-save">${t('modal.edit.save')}</button>
       </div>
@@ -3026,6 +3027,7 @@ function renderHtml(webview, skills) {
       <div class="hint" style="margin-top: 8px;">${t('modal.newSkill.hint')}</div>
       <div class="modal-actions">
         <button class="btn" id="new-skill-cancel">${t('modal.newSkill.cancelBtn')}</button>
+        <button class="btn" id="new-skill-import">${t('modal.newSkill.importBtn')}</button>
         <button class="btn btn-draw" id="new-skill-draw">${t('modal.newSkill.drawBtn')}</button>
         <button class="btn btn-primary" id="new-skill-create">${t('modal.newSkill.createBtn')}</button>
       </div>
@@ -3855,6 +3857,13 @@ function openEditModal(el) {
 function closeModal() { modalBg.classList.remove('show'); editingSkill = null; }
 modalBg.addEventListener('click', (e) => { if (e.target === modalBg) closeModal(); });
 document.getElementById('m-cancel').addEventListener('click', closeModal);
+{
+  const mExport = document.getElementById('m-export');
+  if (mExport) mExport.addEventListener('click', () => {
+    if (editingSkill) vscode.postMessage({ type: 'exportSkill', name: editingSkill });
+    sfxClick();
+  });
+}
 
 // Prompt modal — opens when a skill has a saved promptTemplate, lets user
 // edit the final text before it's sent through the active execution mode.
@@ -4529,6 +4538,21 @@ function submitDraftSkill() {
 }
 const newSkillDraw = document.getElementById('new-skill-draw');
 if (newSkillDraw) newSkillDraw.addEventListener('click', submitDraftSkill);
+const newSkillImport = document.getElementById('new-skill-import');
+if (newSkillImport) newSkillImport.addEventListener('click', () => {
+  vscode.postMessage({ type: 'importSkill' });
+  sfxClick();
+  closeNewSkill();
+});
+// Onboarding empty-state "Create your first skill" card → open the modal.
+const onbCreate = document.getElementById('onb-create');
+if (onbCreate) onbCreate.addEventListener('click', () => {
+  if (newSkillName) newSkillName.value = '';
+  if (newSkillDesc) newSkillDesc.value = '';
+  newSkillBg.classList.add('show');
+  sfxOpen();
+  setTimeout(() => { if (newSkillName) newSkillName.focus(); }, 30);
+});
 [newSkillName, newSkillDesc].forEach((el) => {
   if (el) el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitNewSkill(); } });
 });
@@ -4958,6 +4982,56 @@ class SkillsViewProvider {
         term.show(true);
         term.sendText(prompt, true);
         for (const v of this.views) v.webview.postMessage({ type: 'toast', key: 'toast.skillDrafting' });
+      } else if (msg.type === 'exportSkill' && typeof msg.name === 'string') {
+        const skill = loadAllSkills().find((s) => s.name === msg.name);
+        if (!skill || !skill.file) {
+          vscode.window.showErrorMessage('Skill not found: ' + msg.name);
+          return;
+        }
+        try {
+          const raw = fs.readFileSync(skill.file, 'utf8');
+          const fm = parseFrontmatter(raw);
+          // Ensure the shared text carries a `name:` frontmatter so the
+          // recipient's import can resolve it (commands may lack one).
+          const out = fm.name
+            ? raw
+            : `---\nname: ${skill.name}\ndescription: ${JSON.stringify(skill.description || '')}\n---\n\n` +
+              raw.replace(/^---\s*\n[\s\S]*?\n---\s*\n?/, '');
+          await vscode.env.clipboard.writeText(out);
+          for (const v of this.views) v.webview.postMessage({ type: 'toast', key: 'toast.skillExported' });
+        } catch (e) {
+          vscode.window.showErrorMessage('Skill export failed: ' + (e && e.message ? e.message : String(e)));
+        }
+      } else if (msg.type === 'importSkill') {
+        let content = '';
+        try { content = await vscode.env.clipboard.readText(); } catch { content = ''; }
+        const fm = parseFrontmatter(content || '');
+        // Derive a filesystem-safe directory name from the frontmatter name.
+        // kebab-only also blocks path traversal.
+        const dirName = String(fm.name || '')
+          .trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+        if (!fm.name || !dirName) {
+          for (const v of this.views) v.webview.postMessage({ type: 'toast', key: 'toast.skillImportInvalid' });
+          return;
+        }
+        const home = os.homedir();
+        const dir = path.join(home, '.claude', 'skills', dirName);
+        const file = path.join(dir, 'SKILL.md');
+        if (fs.existsSync(file)) {
+          for (const v of this.views) v.webview.postMessage({ type: 'toast', key: 'toast.skillExists' });
+          return;
+        }
+        try {
+          fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(file, content, 'utf8');
+          const doc = await vscode.workspace.openTextDocument(file);
+          await vscode.window.showTextDocument(doc);
+          for (const v of this.views) v.webview.postMessage({ type: 'toast', key: 'toast.skillImported' });
+          clearTimeout(this._copyRefreshTimer);
+          this._copyRefreshTimer = setTimeout(() => this.refresh(), 400);
+        } catch (e) {
+          vscode.window.showErrorMessage('Skill import failed: ' + (e && e.message ? e.message : String(e)));
+        }
       }
     });
   }

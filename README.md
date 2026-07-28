@@ -10,7 +10,7 @@
 
 > **New here?** [Claude Code](https://docs.claude.com/en/docs/claude-code) is Anthropic's AI coding CLI. It runs in your terminal (or inside Cursor / VS Code) and is driven by *slash commands* (`/commit`, `/review`, …). Once you install a plugin or two, those commands pile up fast — and that's the problem this panel solves.
 
-A pixel-art skill launcher for Claude Code. **Click to fire, right-click to edit, watch your buddies fight while you work, see exactly which commands eat your tokens.**
+A pixel-art skill launcher for Claude Code. **Stop retyping `/slash-commands`** — every command on your machine becomes a card. **Click to fire, right-click to edit, watch your buddies fight while Claude works, and see exactly which commands eat your tokens.**
 
 ![Click to fire — every slash command on your machine, one click away](https://raw.githubusercontent.com/parksubeom/claude-skills-panel/main/docs/screenshots/demo-card-click.gif)
 
@@ -40,6 +40,29 @@ Both modes auto-adapt — wide layouts get the full yard, narrow ones collapse t
 > Stop memorizing — one click · 외워서 타이핑하지 말고 한 번에 클릭 · もう打たないで、ワンクリックで起動 · 别再死记斜杠命令,一键触发
 
 > Built mostly *with* Claude Code itself. Free, MIT, ~200 KB, no telemetry by default.
+
+---
+
+## What's New in v0.48
+
+- **📤📥 Share a skill, import it in one click.** Every skill is a `SKILL.md` — now you can **📤 Export** any skill to your clipboard from its edit modal (✎), and a teammate **📥 imports** it via `✚ → Import`. Useful skills spread through a DM, a gist, a Slack message — no backend, no account, no copy-paste of file paths.
+- **First-run onboarding that actually *creates* something.** The empty state used to tell newcomers to go hand-write a Markdown file. Its second card is now **"Create your first skill,"** which opens the New Skill modal — a working skill in ten seconds instead of ten minutes.
+
+<details><summary><b>v0.47</b></summary>
+
+- **✨ Draw with Claude.** In the New Skill modal, hit **Draw with Claude** and the panel sends a scaffolding prompt to your active terminal — Claude Code writes the `SKILL.md` for you. It's a Claude Code companion; now it uses Claude to *build* skills too.
+- **Fixed: modals fit the panel height.** Tall modals (marketplace, settings, achievements) clipped off the top and bottom when the panel was docked short. They now cap to the viewport and scroll internally instead of running off-screen.
+
+</details>
+
+<details><summary><b>v0.46</b></summary>
+
+- **✚ Create a skill without leaving the panel.** A new `✚` button scaffolds a `SKILL.md` from a template (blank / workflow / review) and opens it for editing — no more hand-writing frontmatter in a separate file.
+- **Fixed: wide modals clipped on the left** in narrow, docked panels. They now fit the viewport width and never run off the left edge.
+
+</details>
+
+> Full history in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -107,14 +130,26 @@ New plugin? Just install with `/plugin install <name>@<marketplace>` and it show
 |---|---|
 | **Click card body** | Fire — copies `/skill` to clipboard, optionally pipes to active terminal |
 | **Right-click card** | Opens `SKILL.md` for editing |
-| Click ✎ on card | Edit modal — alias / note / icon / prompt template / hide / group |
+| Click ✎ on card | Edit modal — alias / note / icon / prompt template / hide / group / **📤 Export** (copy the skill to share) |
 | Click 💬 on card | (terminal mode only) Edit the prompt before sending — append context, then Send |
 | Drag card → Quick Bar | Register to slot (keyboard 1–6) |
 | Click any yard buddy | Per-buddy info modal — class, role, invocation count, trigger keywords |
 | Click 🪄 character button | User character sheet (your locked class, stats, reincarnate) |
+| Click ✚ in toolbar | New skill — scaffold from a template, **✨ Draw with Claude**, or **📥 Import** a shared skill from your clipboard |
 | Click 🛒 in toolbar | Plugin marketplace browser (243+ plugins, one-click install) |
 | Click 📊 in toolbar | Weekly report (activity chart + Top 5 + tokens, exportable) |
 | Click ⚙ in toolbar | Settings (telemetry, token tracking, buddy actions, settings export/import) |
+
+### ✚ Create, share & import skills
+
+The panel isn't just a launcher — it's where you author and pass skills around.
+
+- **Create** — the toolbar `✚` opens a modal to scaffold a `SKILL.md` from a **template** (blank / workflow / review). Kebab-case name is validated on both sides, so `../` path tricks can't escape `~/.claude/skills/`.
+- **✨ Draw with Claude** — instead of a static template, send a scaffolding prompt to your active terminal and let **Claude Code write the skill for you**. The chosen template becomes a structural style hint.
+- **📤 Export** — from any skill's edit modal (✎), copy its `SKILL.md` to your clipboard. Commands without frontmatter get a `name` / `description` injected automatically so they import cleanly.
+- **📥 Import** — paste a shared skill to your clipboard, then `✚ → Import`. The panel parses the frontmatter, writes `~/.claude/skills/<name>/SKILL.md`, and opens it. Duplicate names are refused, not silently overwritten.
+
+No backend, no accounts — sharing rides your clipboard and whatever you already use (DM, gist, Slack).
 
 ### ⚡ Quick Bar — unlocked by evolution
 
