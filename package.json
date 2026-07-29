@@ -2,7 +2,7 @@
   "name": "claude-skills-panel",
   "displayName": "Claude Code Skills Panel",
   "description": "Manage your Claude Code skills like a game: one-click triggers, right-click edit, per-skill stats and live token usage. Cute pixel buddies fight monsters while Claude works. CLI users → activity bar; IDE users → bottom panel. Free, MIT. EN · 한국어 · 日本語 · 中文.",
-  "version": "0.54.0",
+  "version": "0.59.0",
   "publisher": "parksubeom",
   "license": "MIT",
   "icon": "icon.png",
@@ -156,7 +156,10 @@
       { "command": "claudeSkills.quickSlot5", "title": "Claude Skills: Quick Slot 5" },
       { "command": "claudeSkills.quickSlot6", "title": "Claude Skills: Quick Slot 6" },
       { "command": "claudeSkills.showAchievements", "title": "Claude Skills: Show Achievements" },
-      { "command": "claudeSkills.showWeeklyReport", "title": "Claude Skills: Show Weekly Report" }
+      { "command": "claudeSkills.showWeeklyReport", "title": "Claude Skills: Show Weekly Report" },
+      { "command": "claudeSkills.demoFight", "title": "Claude Skills: 🎬 Demo Fight (next class)" },
+      { "command": "claudeSkills.demoAura", "title": "Claude Skills: 🎬 Demo Aura (next model tier)" },
+      { "command": "claudeSkills.demoFightStop", "title": "Claude Skills: 🎬 Demo Fight Stop" }
     ],
     "menus": {
       "view/title": [

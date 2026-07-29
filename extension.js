@@ -1479,6 +1479,7 @@ function renderHtml(webview, skills) {
     bottom: 6px;
     width: 28px;
     height: 28px;
+    z-index: 2; /* above the tier-4 flame aura (z-index 1) */
     image-rendering: pixelated;
     transform-origin: 50% 100%;
     cursor: pointer;
@@ -1820,7 +1821,24 @@ function renderHtml(webview, skills) {
   .yard-model[data-model-tier="1"] { color: #cbd5e1; }
   .yard-model[data-model-tier="2"] { color: #60a5fa; }
   .yard-model[data-model-tier="3"] { color: #fbbf24; }
-  .yard-model[data-model-tier="4"] { color: #fde68a; text-shadow: 0 0 9px #f59e0b, 0 0 3px #fff; }
+  .yard-model[data-model-tier="4"] {
+    color: #fef3c7;
+    animation: model-legend 1.6s ease-in-out infinite;
+  }
+  @keyframes model-legend {
+    0%, 100% { text-shadow: 0 0 8px #f59e0b, 0 0 3px #fff; }
+    50%      { text-shadow: 0 0 16px #fbbf24, 0 0 8px #fde68a, 0 0 3px #fff; }
+  }
+  /* Tier-4 yard ambience — the whole diorama radiates a golden inner glow,
+     as if the buddies' combined aura lights the scene. */
+  .buddy-yard[data-model-tier="4"] {
+    border-color: #f59e0b;
+    animation: yard-legend-glow 2.2s ease-in-out infinite;
+  }
+  @keyframes yard-legend-glow {
+    0%, 100% { box-shadow: inset 0 0 18px rgba(251, 191, 36, 0.18), 0 0 8px rgba(245, 158, 11, 0.35); }
+    50%      { box-shadow: inset 0 0 30px rgba(251, 191, 36, 0.32), 0 0 14px rgba(245, 158, 11, 0.55); }
+  }
   /* Model power aura — a Super-Saiyan-style glow hugging each buddy sprite,
      brighter + whiter-cored as the model tier climbs. The static drop-shadow
      (works on <img>, coexists with combat transforms) is the always-on base;
@@ -1828,13 +1846,68 @@ function renderHtml(webview, skills) {
   .buddy-yard[data-model-tier="1"] .yard-buddy { filter: drop-shadow(0 0 2px rgba(203,213,225,0.5)); }
   .buddy-yard[data-model-tier="2"] .yard-buddy { filter: drop-shadow(0 0 4px rgba(96,165,250,0.85)); }
   .buddy-yard[data-model-tier="3"] .yard-buddy { filter: drop-shadow(0 0 6px rgba(251,191,36,0.95)) drop-shadow(0 0 3px rgba(245,158,11,0.7)); }
-  .buddy-yard[data-model-tier="4"] .yard-buddy { filter: drop-shadow(0 0 9px rgba(253,224,71,1)) drop-shadow(0 0 4px rgba(249,115,22,0.8)) drop-shadow(0 0 2px #fff); }
+  .buddy-yard[data-model-tier="4"] .yard-buddy { filter: drop-shadow(0 0 12px rgba(253,224,71,1)) drop-shadow(0 0 6px rgba(249,115,22,0.9)) drop-shadow(0 0 2px #fff) brightness(1.12); }
+  /* Fighting at tier 4: the aura crackles — irregular white-hot flashes
+     (steps() so it flickers like unstable energy, not a smooth pulse). */
+  .buddy-yard[data-model-tier="4"].fighting .yard-buddy {
+    animation: yard-cheer 0.9s ease-in-out infinite, aura-crackle 0.9s steps(3, jump-none) infinite;
+    animation-delay: var(--delay, 0s), 0s;
+  }
+  @keyframes aura-crackle {
+    0%, 100% { filter: drop-shadow(0 0 10px rgba(253,224,71,0.95)) drop-shadow(0 0 4px #fff) brightness(1.08); }
+    50%      { filter: drop-shadow(0 0 18px rgba(253,224,71,1)) drop-shadow(0 0 9px #fde68a) drop-shadow(0 0 3px #fff) brightness(1.3); }
+  }
+  /* Tier-4 combat particles (spawned by spawnLegendAura in webview JS):
+     golden ki motes rising off the buddies + blue-white lightning arcs
+     snapping around them. */
+  .yard-ki {
+    position: absolute; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+    background: #fde68a; box-shadow: 0 0 6px #f59e0b, 0 0 2px #fff;
+    border-radius: 50%;
+    pointer-events: none; z-index: 5;
+    animation: ki-rise 1s ease-out forwards;
+  }
+  @keyframes ki-rise {
+    0%   { opacity: 0; transform: translate(0, 0) scale(0.6); }
+    20%  { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--kx, 0px), -26px) scale(1.1); }
+  }
+  /* SSJ-style flame aura — a jagged golden burst SVG that blooms BEHIND the
+     active fighter (z-index 1 < buddy's 2) and licks upward before fading. */
+  .yard-flame {
+    position: absolute; pointer-events: none; z-index: 1;
+    transform: translate(-50%, -56%);
+    filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.8));
+    animation: flame-burst 0.95s ease-out forwards;
+  }
+  @keyframes flame-burst {
+    0%   { opacity: 0;    transform: translate(-50%, -58%) scale(0.62, 0.5); }
+    18%  { opacity: 0.95; transform: translate(-50%, -58%) scale(1.04, 1.0); }
+    38%  { opacity: 0.8;  transform: translate(-50%, -59%) scale(0.94, 1.14); }
+    58%  { opacity: 0.85; transform: translate(-50%, -60%) scale(1.02, 1.05); }
+    78%  { opacity: 0.5;  transform: translate(-50%, -61%) scale(0.92, 1.2); }
+    100% { opacity: 0;    transform: translate(-50%, -62%) scale(0.86, 1.34); }
+  }
+  /* Gohan-style lightning — a jagged polyline SVG that wraps down the
+     sprite's body, snapping in and out in 2 steps like arcing electricity. */
+  .yard-arc {
+    position: absolute; pointer-events: none; z-index: 4;
+    transform: translate(-50%, -50%);
+    filter: drop-shadow(0 0 4px #3b82f6);
+    animation: arc-flicker 0.28s steps(2, jump-none) forwards;
+  }
+  @keyframes arc-flicker {
+    0%   { opacity: 0; }
+    30%  { opacity: 1; }
+    70%  { opacity: 0.65; }
+    100% { opacity: 0; }
+  }
   .buddy-yard[data-model-tier="2"]:not(.fighting) .yard-buddy { animation: yard-walk 3.4s ease-in-out infinite, aura-pulse-2 1.1s ease-in-out infinite; animation-delay: var(--delay, 0s), 0s; }
   .buddy-yard[data-model-tier="3"]:not(.fighting) .yard-buddy { animation: yard-walk 3.4s ease-in-out infinite, aura-pulse-3 0.7s ease-in-out infinite; animation-delay: var(--delay, 0s), 0s; }
   .buddy-yard[data-model-tier="4"]:not(.fighting) .yard-buddy { animation: yard-walk 3.4s ease-in-out infinite, aura-pulse-4 0.5s ease-in-out infinite; animation-delay: var(--delay, 0s), 0s; }
   @keyframes aura-pulse-2 { 0%, 100% { filter: drop-shadow(0 0 3px rgba(96,165,250,0.6)); } 50% { filter: drop-shadow(0 0 8px rgba(96,165,250,1)); } }
   @keyframes aura-pulse-3 { 0%, 100% { filter: drop-shadow(0 0 5px rgba(251,191,36,0.75)) drop-shadow(0 0 2px rgba(245,158,11,0.6)); } 50% { filter: drop-shadow(0 0 12px rgba(251,191,36,1)) drop-shadow(0 0 5px rgba(245,158,11,0.95)); } }
-  @keyframes aura-pulse-4 { 0%, 100% { filter: drop-shadow(0 0 7px rgba(253,224,71,0.9)) drop-shadow(0 0 3px #fff); } 50% { filter: drop-shadow(0 0 15px rgba(253,224,71,1)) drop-shadow(0 0 7px #fde68a) drop-shadow(0 0 3px #fff); } }
+  @keyframes aura-pulse-4 { 0%, 100% { filter: drop-shadow(0 0 8px rgba(253,224,71,0.9)) drop-shadow(0 0 3px #fff) brightness(1.05); } 50% { filter: drop-shadow(0 0 18px rgba(253,224,71,1)) drop-shadow(0 0 9px #fde68a) drop-shadow(0 0 4px #93c5fd) brightness(1.2); } }
   /* Floating damage numbers above the monster — spawned on a JS timer
      while fighting is active. */
   .yard-damage {
@@ -3805,7 +3878,113 @@ function spawnCombatTick() {
     spawnClassAttack(yard, effect, fighter, mx, my, mRect);
     if (isCrit) spawnCritBurst(yard, effect, mx, my);
     spawnHitFlair(yard, mx, my + mRect.height * 0.35, isCrit);
+    if (yard.getAttribute('data-model-tier') === '4') spawnLegendAura(yard);
   });
+}
+function spawnLegendAura(yard) {
+  // Fable-tier flair on each combat tick — modeled on the classic SSJ look:
+  // a jagged golden flame aura blooming behind the active fighter, blue
+  // lightning arcs wrapping down sprite bodies, ki motes rising everywhere.
+  const yardRect = yard.getBoundingClientRect();
+  const buddies = Array.from(yard.querySelectorAll('.yard-buddy'));
+  if (!buddies.length) return;
+  buddies.forEach((b) => {
+    const r = b.getBoundingClientRect();
+    const bx = r.left - yardRect.left + r.width / 2;
+    const by = r.top - yardRect.top + r.height * 0.6;
+    for (let i = 0; i < 2; i++) {
+      const k = document.createElement('span');
+      k.className = 'yard-ki';
+      k.style.left = (bx + (Math.random() * 18 - 9)) + 'px';
+      k.style.top = by + 'px';
+      k.style.setProperty('--kx', Math.round(Math.random() * 10 - 5) + 'px');
+      k.style.animationDelay = (Math.random() * 0.3) + 's';
+      yard.appendChild(k); setTimeout(() => k.remove(), 1350);
+    }
+  });
+  // Everyone is powered up at Fable tier: the fighter burns brightest, the
+  // buddies waiting behind get a smaller flame and their own lightning.
+  const fighter = yard.querySelector('.yard-buddy.active-fighter') || buddies[0];
+  buddies.forEach((b) => spawnFlame(yard, b, yardRect, b === fighter ? 1 : 0.62));
+  // Lightning arcs across the whole line, staggered and slightly random so
+  // the crackle reads as irregular rather than a synchronised pulse.
+  buddies.forEach((b, i) => {
+    if (b !== fighter && Math.random() < 0.28) return;   // occasional skip
+    setTimeout(() => spawnArc(yard, b, yardRect), i * 60 + Math.random() * 120);
+  });
+}
+var SVG_NS = 'http://www.w3.org/2000/svg';
+// Build a smooth, organic flame silhouette: sample radii around the centre
+// with a strong upward bias (so it licks up like fire rather than radiating
+// like a star), then join the samples with quadratic curves through their
+// midpoints. Randomised per call so no two frames look identical.
+function flamePath(c, R, scale) {
+  const N = 16, pts = [];
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2 - Math.PI / 2;   // start at the top
+    const up = (-Math.sin(a) + 1) / 2;               // 1 at top, 0 at bottom
+    const rr = R * scale * (0.5 + 0.85 * up) * (0.82 + Math.random() * 0.36);
+    pts.push([c + Math.cos(a) * rr * 0.78, c + Math.sin(a) * rr * 1.25]);
+  }
+  const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  let d = 'M' + mid(pts[N - 1], pts[0]).map((v) => v.toFixed(1)).join(',');
+  for (let i = 0; i < N; i++) {
+    const cur = pts[i], nxt = pts[(i + 1) % N], m = mid(cur, nxt);
+    d += ' Q' + cur[0].toFixed(1) + ',' + cur[1].toFixed(1) + ' ' + m[0].toFixed(1) + ',' + m[1].toFixed(1);
+  }
+  return d + ' Z';
+}
+function spawnFlame(yard, b, yardRect, scale) {
+  const r = b.getBoundingClientRect();
+  const cx = r.left - yardRect.left + r.width / 2;
+  const cy = r.top - yardRect.top + r.height / 2;
+  const R = r.width * 1.05;      // flame reach, scales with sprite size
+  const size = R * 3.4, c = size / 2;
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'yard-flame');
+  svg.setAttribute('width', size); svg.setAttribute('height', size);
+  svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
+  // Three nested layers — deep amber body, golden middle, white-hot core.
+  [[1, 'rgba(245, 158, 11, 0.38)'], [0.68, 'rgba(251, 191, 36, 0.55)'], [0.4, 'rgba(254, 243, 199, 0.72)']]
+    .forEach(([s, fill]) => {
+      const p = document.createElementNS(SVG_NS, 'path');
+      p.setAttribute('d', flamePath(c, R, s * (scale || 1)));
+      p.setAttribute('fill', fill);
+      svg.appendChild(p);
+    });
+  svg.style.left = cx + 'px'; svg.style.top = cy + 'px';
+  yard.appendChild(svg); setTimeout(() => svg.remove(), 1000);
+}
+function spawnArc(yard, b, yardRect) {
+  // A jagged bolt that zigzags top-to-bottom across the sprite's body.
+  const r = b.getBoundingClientRect();
+  const w = Math.max(r.width, 20), H = r.height * 1.5;
+  const cx = r.left - yardRect.left + r.width / 2;
+  const cy = r.top - yardRect.top + r.height / 2;
+  const W = w * 2, midX = W / 2;
+  const steps = 5;
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const jag = (Math.random() * w - w / 2) * 1.1;
+    pts.push((midX + jag).toFixed(1) + ',' + (H * i / steps).toFixed(1));
+  }
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'yard-arc');
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  const glow = document.createElementNS(SVG_NS, 'polyline');
+  glow.setAttribute('points', pts.join(' '));
+  glow.setAttribute('fill', 'none');
+  glow.setAttribute('stroke', 'rgba(59, 130, 246, 0.55)');
+  glow.setAttribute('stroke-width', '2.6');
+  const core = document.createElementNS(SVG_NS, 'polyline');
+  core.setAttribute('points', pts.join(' '));
+  core.setAttribute('fill', 'none');
+  core.setAttribute('stroke', '#dbeafe');
+  core.setAttribute('stroke-width', '1.2');
+  svg.appendChild(glow); svg.appendChild(core);
+  svg.style.left = cx + 'px'; svg.style.top = cy + 'px';
+  yard.appendChild(svg); setTimeout(() => svg.remove(), 300);
 }
 function spawnHitFlair(yard, x, y, isCrit) {
   // Shockwave ring + white flash pop at the impact point.
@@ -4328,6 +4507,44 @@ window.addEventListener('message', (e) => {
   if (m && m.type === 'toast' && m.key) showToast(t(m.key, m.vars));
   if (m && m.type === 'buddyActivity' && (m.state === 'idle' || m.state === 'busy' || m.state === 'completed')) {
     handleBuddyActivity(m.state, m.activeClass || null, m.modelLabel || null, m.modelTier || 0);
+  }
+  // Recording demo — stage a fight with tier-4 aura; each demoNext rotates
+  // the active fighter through the classes actually present in the yard.
+  if (m && m.type === 'demoNext') {
+    const classes = Array.from(new Set(
+      Array.from(document.querySelectorAll('.yard-buddy')).map((b) => b.dataset.class).filter(Boolean)
+    ));
+    if (classes.length) {
+      window.__demoIdx = ((window.__demoIdx ?? -1) + 1) % classes.length;
+      window.__demoCls = classes[window.__demoIdx];
+      // Keep whatever tier the aura demo last selected (defaults to Fable).
+      handleBuddyActivity('busy', window.__demoCls, window.__demoLabel || 'Fable 5', window.__demoTier || 4);
+      showToast('🎬 ' + window.__demoCls);
+    }
+  }
+  // Cycle the model power tier so every aura (Haiku → Sonnet → Opus →
+  // Fable) can be compared back to back. Keeps the current demo fighter.
+  if (m && m.type === 'demoTier') {
+    const TIERS = [
+      { tier: 1, label: 'Haiku 4.5' },
+      { tier: 2, label: 'Sonnet 5' },
+      { tier: 3, label: 'Opus 4.8' },
+      { tier: 4, label: 'Fable 5' },
+    ];
+    window.__demoTierIdx = ((window.__demoTierIdx ?? -1) + 1) % TIERS.length;
+    const pick = TIERS[window.__demoTierIdx];
+    window.__demoTier = pick.tier;
+    window.__demoLabel = pick.label;
+    if (!window.__demoCls) {
+      const first = document.querySelector('.yard-buddy');
+      window.__demoCls = first ? first.dataset.class : null;
+    }
+    handleBuddyActivity('busy', window.__demoCls, pick.label, pick.tier);
+    showToast('🎬 ' + pick.label + ' (tier ' + pick.tier + ')');
+  }
+  if (m && m.type === 'demoStop') {
+    handleBuddyActivity('completed', window.__demoCls || null, window.__demoLabel || 'Fable 5', window.__demoTier || 4);
+    setTimeout(() => handleBuddyActivity('idle', null, null, 0), 2400);
   }
   if (m && m.type === 'marketplaceCatalog') {
     marketCatalog = m.catalog || { marketplaces: [], plugins: [] };
@@ -5471,7 +5688,11 @@ function activate(context) {
     const cfg = userConfig.read();
     return (cfg.character && cfg.character.class) || null;
   };
+  // While the recording demo is running, real activity snapshots must not
+  // stomp the staged fight (an idle poll would end the scene mid-capture).
+  let _demoFight = false;
   _buddyActionsListeners.add((snap) => {
+    if (_demoFight) return;
     if (snap.state === _lastBroadcastState && snap.state !== 'busy') return;
     _lastBroadcastState = snap.state;
     const activeClass = resolveActiveClass();
@@ -5503,6 +5724,25 @@ function activate(context) {
     vscode.commands.registerCommand('claudeSkills.showWeeklyReport', async () => {
       await vscode.commands.executeCommand('workbench.view.extension.claudeSkillsPanel');
       for (const v of provider.views) v.webview.postMessage({ type: 'showWeeklyReport' });
+    }),
+    // Recording helpers — stage the combat scene on demand so demo GIFs and
+    // aura screenshots can be captured without waiting for a real task.
+    // Repeat "demoFight" to rotate the active fighter through every class.
+    vscode.commands.registerCommand('claudeSkills.demoFight', () => {
+      _demoFight = true;
+      for (const v of provider.views) v.webview.postMessage({ type: 'demoNext' });
+      vscode.window.setStatusBarMessage('🎬 Demo fight — run again for next class, "Demo Fight Stop" to finish', 4000);
+    }),
+    // Cycle Haiku → Sonnet → Opus → Fable so every aura tier can be seen
+    // (and captured) back to back without switching models for real.
+    vscode.commands.registerCommand('claudeSkills.demoAura', () => {
+      _demoFight = true;
+      for (const v of provider.views) v.webview.postMessage({ type: 'demoTier' });
+    }),
+    vscode.commands.registerCommand('claudeSkills.demoFightStop', () => {
+      _demoFight = false;
+      _lastBroadcastState = null;
+      for (const v of provider.views) v.webview.postMessage({ type: 'demoStop' });
     })
   );
 
