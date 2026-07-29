@@ -1433,7 +1433,7 @@ function renderHtml(webview, skills) {
     left: 0;
     right: 0;
     text-align: center;
-    font-size: 8px;
+    font-size: 10px;
     color: var(--muted);
     letter-spacing: 0.5px;
     line-height: 1;
@@ -1565,7 +1565,7 @@ function renderHtml(webview, skills) {
   .buddy-info-current {
     display: inline-block;
     margin-top: 6px;
-    font-size: 9px;
+    font-size: 10px;
     padding: 2px 6px;
     border: 1px solid var(--good);
     color: var(--good);
@@ -2178,7 +2178,7 @@ function renderHtml(webview, skills) {
     inset: 0;
     text-align: center;
     line-height: 14px;
-    font-size: 9px;
+    font-size: 10px;
     color: #fff;
     text-shadow: 0 0 4px #000;
   }
@@ -2362,13 +2362,13 @@ function renderHtml(webview, skills) {
   .day-bar-count {
     position: absolute;
     top: -12px;
-    font-size: 9px;
+    font-size: 10px;
     color: var(--accent-2);
   }
   .day-bar-label {
     position: absolute;
     bottom: -16px;
-    font-size: 9px;
+    font-size: 10px;
     color: var(--muted);
   }
   .top-skills { list-style: none; padding: 0; margin: 0; }
@@ -2657,7 +2657,7 @@ function renderHtml(webview, skills) {
   .market-name { font-weight: 700; color: var(--accent); font-size: 12px; }
   .market-cat { color: var(--fg); font-weight: 600; font-size: 11px; opacity: 0.85; }
   .market-desc { color: #cbd5e1; font-size: 10px; line-height: 1.5; }
-  .market-meta { color: var(--muted); font-size: 9px; display: flex; gap: 8px; align-items: center; }
+  .market-meta { color: var(--muted); font-size: 10px; display: flex; gap: 8px; align-items: center; }
   .market-meta code { background: var(--bg); padding: 2px 4px; }
   .market-actions { display: flex; gap: 6px; align-items: center; margin-top: auto; }
   .market-install-btn { padding: 4px 10px; font-size: 10px; }
@@ -2750,7 +2750,7 @@ function renderHtml(webview, skills) {
     background: var(--bg);
     color: var(--accent);
     padding: 4px 6px;
-    font-size: 9px;
+    font-size: 10px;
     border: 1px dashed var(--frame-strong);
     word-break: break-all;
     line-height: 1.4;
@@ -2976,7 +2976,7 @@ function renderHtml(webview, skills) {
     bottom: 0; left: 0; right: 0;
     background: rgba(0, 0, 0, 0.65);
     color: var(--accent);
-    font-size: 9px;
+    font-size: 10px;
     text-align: center;
     padding: 1px 0;
     line-height: 1.2;
@@ -3132,6 +3132,13 @@ function renderHtml(webview, skills) {
       <select id="m-group" class="m-select">
         <option value="">${t('modal.edit.groupAuto')}</option>
         ${customGroups.map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml((g.emoji || '') + ' ' + g.name)}</option>`).join('')}
+      </select>
+      <label>${t('modal.edit.quickslot')}</label>
+      <select id="m-quickslot" class="m-select">
+        <option value="">${t('modal.edit.quickslotNone')}</option>
+        ${Array.from({ length: unlockedSlots }, (_, i) =>
+          `<option value="${i}">${t('modal.edit.quickslotOpt', { n: i + 1 })}${quickbar[i] ? ' · ' + escapeHtml(quickbar[i].name) : ''}</option>`
+        ).join('')}
       </select>
       <div class="modal-row">
         <input type="checkbox" id="m-hidden" />
@@ -4179,6 +4186,8 @@ function openEditModal(el) {
     b.style.display = '';
   });
   if (sparkSearch) sparkSearch.value = '';
+  const mQuickslot = document.getElementById('m-quickslot');
+  if (mQuickslot) mQuickslot.value = '';
   modalBg.classList.add('show');
   setTimeout(() => mAlias.focus(), 50);
 }
@@ -4286,6 +4295,12 @@ document.getElementById('m-save').addEventListener('click', () => {
     sparkIcon: pendingSparkIcon,
     group: mGroup ? (mGroup.value || null) : undefined,
   });
+  // Optional Quick Bar registration — a click/keyboard path to slots that
+  // previously required drag-and-drop.
+  const mQuickslot = document.getElementById('m-quickslot');
+  if (mQuickslot && mQuickslot.value !== '') {
+    vscode.postMessage({ type: 'setQuickbar', slot: parseInt(mQuickslot.value, 10), name: editingSkill });
+  }
   closeModal();
 });
 document.getElementById('m-reset').addEventListener('click', () => {
@@ -4536,9 +4551,18 @@ document.querySelectorAll('.qslot').forEach((slot) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (modalBg.classList.contains('show')) closeModal();
-    else if (achvBg.classList.contains('show')) achvBg.classList.remove('show');
-    else if (reportBg.classList.contains('show')) reportBg.classList.remove('show');
+    // Close the top-most open modal — ANY modal (market, settings,
+    // new-skill, buddy, …), not just the three that historically had
+    // bespoke handling. Topmost = highest computed z-index.
+    const open = Array.from(document.querySelectorAll('.modal-bg.show'));
+    if (open.length) {
+      const top = open.sort((a, b) =>
+        (parseInt(getComputedStyle(a).zIndex, 10) || 0) - (parseInt(getComputedStyle(b).zIndex, 10) || 0)
+      ).pop();
+      if (top === modalBg) closeModal();
+      else top.classList.remove('show');
+      return;
+    }
   }
   if (e.key === 'Escape' && modalBg.classList.contains('show')) return;
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && modalBg.classList.contains('show')) {
@@ -4721,8 +4745,42 @@ search.addEventListener('keydown', (e) => {
   }
 });
 
-// Auto-focus the search bar when the panel mounts (cheap WX win).
-setTimeout(() => { try { search.focus(); } catch {} }, 100);
+// Auto-focus the search bar when the panel mounts — but ONLY if the panel
+// itself already holds keyboard focus. The host re-renders this webview
+// ~1.2s after every card fire (usage-stat refresh), and an unconditional
+// focus() here yanked the cursor away from the terminal/agent input right
+// as the user was about to paste the copied /skill — the paste landed in
+// this search box instead. document.hasFocus() is false during those
+// background re-renders, so this now only fires when the user is actually
+// in the panel.
+setTimeout(() => { try { if (document.hasFocus()) search.focus(); } catch {} }, 100);
+
+// ---- Refresh resilience ----
+// The host replaces this webview's entire HTML on refresh() (usage stats,
+// config changes, SKILL.md watcher). Two consequences fixed here:
+//  (a) scroll position reset to top — persist it in webview state and
+//      restore on every (re)mount;
+//  (b) any open modal silently vanished — a MutationObserver reports
+//      modal-open state to the host, which defers refresh until close.
+window.addEventListener('scroll', () => {
+  try { vscode.setState(Object.assign(vscode.getState() || {}, { scrollY: window.scrollY })); } catch {}
+}, { passive: true });
+try {
+  const _st = vscode.getState();
+  if (_st && _st.scrollY) window.scrollTo(0, _st.scrollY);
+} catch {}
+(function watchModalState() {
+  let last = null;
+  const report = () => {
+    const open = !!document.querySelector('.modal-bg.show');
+    if (open !== last) { last = open; vscode.postMessage({ type: 'uiModal', open }); }
+  };
+  const obs = new MutationObserver(report);
+  document.querySelectorAll('.modal-bg').forEach((el) => {
+    obs.observe(el, { attributes: true, attributeFilter: ['class'] });
+  });
+  report();
+})();
 
 // ---- Telemetry banner ----
 const tlmBanner = document.getElementById('tlm-banner');
@@ -5361,10 +5419,17 @@ class SkillsViewProvider {
         } catch (e) {
           vscode.window.showErrorMessage('Skill import failed: ' + (e && e.message ? e.message : String(e)));
         }
+      } else if (msg.type === 'uiModal') {
+        this._modalOpen = !!msg.open;
+        if (!this._modalOpen && this._pendingRefresh) this.refresh();
       }
     });
   }
   refresh() {
+    // A webview-side modal is open — replacing the HTML now would wipe it
+    // mid-interaction. Defer until the modal closes (uiModal message).
+    if (this._modalOpen) { this._pendingRefresh = true; return; }
+    this._pendingRefresh = false;
     const skills = loadAllSkills();
     for (const v of this.views) {
       v.webview.html = renderHtml(v.webview, skills);

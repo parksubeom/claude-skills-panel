@@ -118,6 +118,9 @@ const STRINGS = {
     'modal.edit.reset': 'Reset',
     'modal.edit.cancel': 'Cancel',
     'modal.edit.save': 'Save',
+    'modal.edit.quickslot': 'Register to Quick Bar',
+    'modal.edit.quickslotNone': 'No change',
+    'modal.edit.quickslotOpt': 'Slot {n}',
 
     // Prompt modal — opens when a skill has a prompt template, lets user edit before sending
     'modal.prompt.titleFormat': '/{name} — Edit & Send',
@@ -427,6 +430,9 @@ const STRINGS = {
     'modal.edit.reset': '초기화',
     'modal.edit.cancel': '취소',
     'modal.edit.save': '저장',
+    'modal.edit.quickslot': 'Quick Bar에 등록',
+    'modal.edit.quickslotNone': '변경 없음',
+    'modal.edit.quickslotOpt': '슬롯 {n}',
 
     'modal.prompt.titleFormat': '/{name} — 편집 후 전송',
     'modal.prompt.placeholder': '전송 전에 프롬프트를 편집하세요…',
@@ -723,6 +729,9 @@ const STRINGS = {
     'modal.edit.reset': 'リセット',
     'modal.edit.cancel': 'キャンセル',
     'modal.edit.save': '保存',
+    'modal.edit.quickslot': 'Quick Barに登録',
+    'modal.edit.quickslotNone': '変更なし',
+    'modal.edit.quickslotOpt': 'スロット {n}',
 
     'modal.prompt.titleFormat': '/{name} — 編集して送信',
     'modal.prompt.placeholder': '送信前にプロンプトを編集…',
@@ -1019,6 +1028,9 @@ const STRINGS = {
     'modal.edit.reset': '重置',
     'modal.edit.cancel': '取消',
     'modal.edit.save': '保存',
+    'modal.edit.quickslot': '注册到 Quick Bar',
+    'modal.edit.quickslotNone': '不更改',
+    'modal.edit.quickslotOpt': '槽位 {n}',
 
     'modal.prompt.titleFormat': '/{name} — 编辑后发送',
     'modal.prompt.placeholder': '发送前编辑提示…',
