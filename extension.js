@@ -434,6 +434,22 @@ function buildDraftPrompt(name, description, template) {
 }
 
 // `label` is an i18n key; sub-text is path-like and stays as-is across locales.
+// Map a raw model id (claude-opus-4-8, claude-sonnet-4-5, …) to a display
+// label + power tier (1 Haiku · 2 Sonnet · 3 Opus · 4 Opus-5/Fable) that
+// drives the buddy yard's model label and Super-Saiyan power aura.
+function modelInfo(id) {
+  const s = String(id || '').toLowerCase();
+  if (!s) return { label: '', tier: 0 };
+  const m = s.match(/(fable|opus|sonnet|haiku)-?(\d+)?(?:[.\-](\d+))?/);
+  if (!m) return { label: String(id).toUpperCase().slice(0, 14), tier: 1 };
+  const fam = m[1];
+  const ver = m[2] ? (m[3] ? m[2] + '.' + m[3] : m[2]) : '';
+  const NAMES = { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
+  let tier = fam === 'haiku' ? 1 : fam === 'sonnet' ? 2 : fam === 'opus' ? 3 : 4;
+  if (fam === 'opus' && m[2] && Number(m[2]) >= 5) tier = 4;
+  return { label: (NAMES[fam] + (ver ? ' ' + ver : '')).trim(), tier };
+}
+
 const GROUP_LABELS = {
   user: { labelKey: 'group.user.label', sub: '~/.claude/skills', emoji: '📁' },
   project: { labelKey: 'group.project.label', sub: '.claude/skills', emoji: '📂' },
@@ -862,6 +878,7 @@ function renderHtml(webview, skills) {
   })();
   const yardBgStyle = yardBgUri ? ` style="--yard-bg-url: url('${yardBgUri}');"` : '';
   const yardBgClass = yardBgUri ? ' has-bg' : '';
+  const _mInfo = modelInfo(tokenUsage.getMostRecentModel && tokenUsage.getMostRecentModel());
 
   // Per-buddy info data for the info modal. Each yard buddy attaches its
   // own data-* payload so the click handler can read it without another
@@ -877,10 +894,11 @@ function renderHtml(webview, skills) {
 
   const buddyYardHtml = `
     <div class="buddy-yard-wrap">
-      <div class="buddy-yard${yardBgClass}" id="buddy-yard" title="${t('buddy.yard.title')}" data-buddy-state="idle"${yardBgStyle}>
+      <div class="buddy-yard${yardBgClass}" id="buddy-yard" title="${t('buddy.yard.title')}" data-buddy-state="idle" data-model-tier="${_mInfo.tier}"${yardBgStyle}>
         ${monsterSvg}
         ${yardBuddyImgs()}
       </div>
+      <div class="yard-model${_mInfo.label ? ' show' : ''}" data-model-tier="${_mInfo.tier}">${escapeHtml(_mInfo.label)}</div>
       <button class="buddy-yard-btn" id="buddy-yard-btn" type="button">${t('buddy.yard.viewBtn')}</button>
     </div>`;
 
@@ -890,9 +908,10 @@ function renderHtml(webview, skills) {
     <div class="modal-bg" id="buddy-yard-modal-bg">
       <div class="modal modal-wide buddy-yard-modal">
         <h4>${t('buddy.yard.title')}</h4>
-        <div class="buddy-yard buddy-yard-modal-inner${yardBgClass}"${yardBgStyle}>
+        <div class="buddy-yard buddy-yard-modal-inner${yardBgClass}" data-model-tier="${_mInfo.tier}"${yardBgStyle}>
           ${yardBuddyImgs('big')}
         </div>
+        <div class="yard-model${_mInfo.label ? ' show' : ''}" data-model-tier="${_mInfo.tier}">${escapeHtml(_mInfo.label)}</div>
         <div class="modal-actions">
           <button class="btn" id="buddy-yard-modal-close">${t('modal.edit.cancel')}</button>
         </div>
@@ -1022,7 +1041,7 @@ function renderHtml(webview, skills) {
 <head>
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${csp} https: data:; style-src ${csp} 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; script-src 'unsafe-inline'; connect-src 'none';" />
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DotGothic16&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DotGothic16&family=Noto+Sans+KR:wght@400;700;900&family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet" />
 <style>
   :root, body[data-theme="dark"] {
     --bg: #0e1018;
@@ -1082,7 +1101,7 @@ function renderHtml(webview, skills) {
   body {
     margin: 0;
     padding: 14px;
-    font-family: 'DotGothic16', 'Press Start 2P', 'JetBrains Mono', 'SF Mono', 'Menlo', 'Consolas', monospace;
+    font-family: 'DotGothic16', 'Noto Sans KR', 'Noto Sans SC', 'Press Start 2P', 'JetBrains Mono', 'SF Mono', 'Menlo', 'Consolas', monospace;
     color: var(--fg);
     background:
       /* vignette */
@@ -1098,6 +1117,19 @@ function renderHtml(webview, skills) {
     text-rendering: geometricPrecision;
     overflow-x: hidden;
     position: relative;
+  }
+  /* Hangul/Hanzi readability fix: DotGothic16 and Press Start 2P have no
+     Korean/Chinese glyphs, so ko/zh text was silently falling back to a
+     generic system monospace — and inherited the pixel font's disabled
+     antialiasing, making it look thin and washed out. Noto Sans KR/SC
+     (added to the font stack above) render Hangul/Hanzi properly, but need
+     real antialiasing to look bold and legible at small UI sizes. Latin
+     (en) and Japanese (ja, where DotGothic16 genuinely applies) keep the
+     original hard-edged pixel look untouched. */
+  body[data-locale="ko"], body[data-locale="zh"] {
+    -webkit-font-smoothing: antialiased;
+    font-smoothing: auto;
+    text-rendering: optimizeLegibility;
   }
   /* CRT scanlines (subtle) */
   body::before {
@@ -1423,7 +1455,7 @@ function renderHtml(webview, skills) {
     position: relative;
     min-width: 400px;
     max-width: 600px;
-    height: 86px;
+    height: 108px;
     margin: 0 auto;
     overflow: hidden;
     border: 2px solid var(--frame);
@@ -1627,6 +1659,182 @@ function renderHtml(webview, skills) {
     66%  { transform: translate(-6px, 0) rotate(-8deg) scale(1.05); }      /* recoil */
     100% { transform: translate(0, 0) rotate(0deg); }
   }
+  /* Per-class strike motions. The .active-fighter base rule sets position +
+     a default yard-strike; these override the body animation per archetype.
+     Ranged archetypes (cast/throw) also hang back from the monster. */
+  .buddy-yard.fighting .yard-buddy.active-fighter.strike-lunge   { animation: strike-lunge 0.6s ease-in-out infinite; }
+  .buddy-yard.fighting .yard-buddy.active-fighter.strike-stomp   { animation: strike-stomp 0.72s ease-in-out infinite; }
+  .buddy-yard.fighting .yard-buddy.active-fighter.strike-jab     { animation: strike-jab 0.42s ease-in-out infinite; }
+  .buddy-yard.fighting .yard-buddy.active-fighter.strike-channel { animation: strike-channel 1s ease-in-out infinite; }
+  .buddy-yard.fighting .yard-buddy.active-fighter.strike-cast    { left: calc(12% + 82px); animation: strike-cast 0.8s ease-in-out infinite; }
+  .buddy-yard.fighting .yard-buddy.active-fighter.strike-throw   { left: calc(12% + 82px); animation: strike-throw 0.5s ease-in-out infinite; }
+  @keyframes strike-lunge {
+    0%   { transform: translate(0,0) rotate(0deg); }
+    18%  { transform: translate(8px,-2px) rotate(8deg); }
+    42%  { transform: translate(-12px,-4px) rotate(-18deg) scale(1.15); }
+    52%  { transform: translate(-16px,-1px) rotate(-24deg) scale(1.22); }
+    66%  { transform: translate(-6px,0) rotate(-8deg) scale(1.05); }
+    100% { transform: translate(0,0) rotate(0deg); }
+  }
+  @keyframes strike-stomp {
+    0%   { transform: translate(0,0) rotate(0deg); }
+    30%  { transform: translate(-4px,-14px) rotate(-6deg) scale(1.1); }   /* leap up */
+    46%  { transform: translate(-8px,-16px) rotate(-8deg) scale(1.12); }  /* apex */
+    60%  { transform: translate(-8px,2px) rotate(4deg) scale(1.2); }      /* slam down */
+    74%  { transform: translate(-4px,0) rotate(0deg) scale(1.02); }
+    100% { transform: translate(0,0) rotate(0deg); }
+  }
+  @keyframes strike-jab {
+    0%   { transform: translate(0,0); }
+    25%  { transform: translate(-8px,0) scale(1.08); }
+    50%  { transform: translate(-1px,0); }
+    75%  { transform: translate(-8px,0) scale(1.08); }
+    100% { transform: translate(0,0); }
+  }
+  @keyframes strike-cast {
+    0%   { transform: translate(0,0) rotate(0deg); }
+    30%  { transform: translate(6px,-2px) rotate(6deg); }                 /* wind back */
+    55%  { transform: translate(2px,-6px) rotate(-4deg) scale(1.12); }    /* rise + release */
+    70%  { transform: translate(0,-3px) rotate(0deg) scale(1.05); }
+    100% { transform: translate(0,0) rotate(0deg); }
+  }
+  @keyframes strike-throw {
+    0%   { transform: translate(0,0) rotate(0deg); }
+    30%  { transform: translate(7px,-1px) rotate(10deg); }                /* cock back */
+    50%  { transform: translate(-6px,-2px) rotate(-14deg) scale(1.1); }   /* whip forward */
+    70%  { transform: translate(-2px,0) rotate(-4deg); }
+    100% { transform: translate(0,0) rotate(0deg); }
+  }
+  @keyframes strike-channel {
+    0%   { transform: translate(0,0) scale(1) rotate(0deg); }
+    50%  { transform: translate(0,-6px) scale(1.12) rotate(4deg); }       /* float + pulse */
+    100% { transform: translate(0,0) scale(1) rotate(0deg); }
+  }
+  /* Crit burst — a ring of the class glyph erupts from the monster on the
+     ~18% crit ticks (spawned by spawnCritBurst in the webview JS). */
+  .yard-attack.burst {
+    font-size: 16px;
+    animation: attack-burst 0.55s ease-out forwards;
+  }
+  @keyframes attack-burst {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+    35%  { opacity: 1; transform: translate(-50%, -50%) scale(1.5); }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--bx, 0px)), calc(-50% + var(--by, 0px))) scale(0.7); }
+  }
+  /* --- Combat flair (Phase 2): shockwave, flash, sparks, crit shake,
+     monster HP bar, victory confetti. All spawned by the webview JS while
+     .fighting is active (which is itself gated by the buddy-actions toggle). */
+  .yard-shock {
+    position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+    border: 2px solid #fff; border-radius: 50%;
+    pointer-events: none; opacity: 0; z-index: 4;
+    animation: yard-shock 0.4s ease-out forwards;
+  }
+  @keyframes yard-shock {
+    0%   { opacity: 0.9; transform: scale(0.3); }
+    100% { opacity: 0; transform: scale(3.4); }
+  }
+  .yard-flash {
+    position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0%, rgba(255,255,255,0.55) 40%, transparent 70%);
+    pointer-events: none; z-index: 4;
+    animation: yard-flash 0.22s ease-out forwards;
+  }
+  @keyframes yard-flash {
+    0%   { opacity: 0.95; transform: scale(0.5); }
+    100% { opacity: 0; transform: scale(1.6); }
+  }
+  .yard-spark {
+    position: absolute; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px;
+    background: #fde68a; box-shadow: 0 0 4px #f59e0b;
+    pointer-events: none; z-index: 5;
+    animation: yard-spark 0.42s ease-out forwards;
+  }
+  @keyframes yard-spark {
+    0%   { opacity: 1; transform: translate(0, 0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--sx, 0px), var(--sy, 0px)) scale(0.3); }
+  }
+  .buddy-yard.crit-shake { animation: yard-crit-shake 0.3s ease-in-out; }
+  @keyframes yard-crit-shake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-2px, 1px); }
+    40% { transform: translate(2px, -1px); }
+    60% { transform: translate(-2px, -1px); }
+    80% { transform: translate(2px, 1px); }
+  }
+  .yard-crit-label {
+    position: absolute; transform: translate(-50%, -50%);
+    font-family: 'Press Start 2P', monospace; font-size: 10px; font-weight: 700;
+    color: #fda4af; text-shadow: 0 0 6px #f43f5e, 1px 1px 0 #000, -1px -1px 0 #000;
+    pointer-events: none; z-index: 6;
+    animation: crit-label 0.7s ease-out forwards;
+  }
+  @keyframes crit-label {
+    0%   { opacity: 0; transform: translate(-50%, -40%) scale(0.4); }
+    25%  { opacity: 1; transform: translate(-50%, -62%) scale(1.35); }
+    100% { opacity: 0; transform: translate(-50%, -95%) scale(1); }
+  }
+  .yard-monster-hp {
+    position: absolute; height: 4px; width: 40px; margin-left: -20px;
+    border: 1px solid #000; background: #3f1d1d;
+    opacity: 0; transition: opacity 0.3s; z-index: 4; pointer-events: none;
+  }
+  .buddy-yard.fighting .yard-monster-hp { opacity: 1; }
+  .yard-monster-hp > i {
+    display: block; height: 100%;
+    background: linear-gradient(to right, #ef4444, #f59e0b);
+    transition: width 0.35s ease-out;
+  }
+  .yard-confetti {
+    position: absolute; font-size: 14px; pointer-events: none; z-index: 6;
+    animation: confetti 0.9s ease-out forwards;
+  }
+  @keyframes confetti {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(0deg); }
+    25%  { opacity: 1; }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--cx, 0px)), calc(-50% + var(--cy, 0px))) scale(1.1) rotate(var(--cr, 180deg)); }
+  }
+  .buddy-yard.completed { animation: yard-victory-flash 0.5s ease-out; }
+  @keyframes yard-victory-flash {
+    0%   { filter: brightness(1); }
+    30%  { filter: brightness(1.6); }
+    100% { filter: brightness(1); }
+  }
+  /* Current-model label — bigger text under the yard, colored by power tier. */
+  .yard-model {
+    margin-top: 6px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    opacity: 0;
+    max-height: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-shadow: 0 0 5px currentColor;
+    transition: opacity 0.25s ease, max-height 0.25s ease;
+  }
+  .yard-model.show { opacity: 1; max-height: 26px; }
+  .yard-model[data-model-tier="1"] { color: #cbd5e1; }
+  .yard-model[data-model-tier="2"] { color: #60a5fa; }
+  .yard-model[data-model-tier="3"] { color: #fbbf24; }
+  .yard-model[data-model-tier="4"] { color: #fde68a; text-shadow: 0 0 9px #f59e0b, 0 0 3px #fff; }
+  /* Model power aura — a Super-Saiyan-style glow hugging each buddy sprite,
+     brighter + whiter-cored as the model tier climbs. The static drop-shadow
+     (works on <img>, coexists with combat transforms) is the always-on base;
+     idle buddies additionally pulse it for an energy-radiating feel. */
+  .buddy-yard[data-model-tier="1"] .yard-buddy { filter: drop-shadow(0 0 2px rgba(203,213,225,0.5)); }
+  .buddy-yard[data-model-tier="2"] .yard-buddy { filter: drop-shadow(0 0 4px rgba(96,165,250,0.85)); }
+  .buddy-yard[data-model-tier="3"] .yard-buddy { filter: drop-shadow(0 0 6px rgba(251,191,36,0.95)) drop-shadow(0 0 3px rgba(245,158,11,0.7)); }
+  .buddy-yard[data-model-tier="4"] .yard-buddy { filter: drop-shadow(0 0 9px rgba(253,224,71,1)) drop-shadow(0 0 4px rgba(249,115,22,0.8)) drop-shadow(0 0 2px #fff); }
+  .buddy-yard[data-model-tier="2"]:not(.fighting) .yard-buddy { animation: yard-walk 3.4s ease-in-out infinite, aura-pulse-2 1.1s ease-in-out infinite; animation-delay: var(--delay, 0s), 0s; }
+  .buddy-yard[data-model-tier="3"]:not(.fighting) .yard-buddy { animation: yard-walk 3.4s ease-in-out infinite, aura-pulse-3 0.7s ease-in-out infinite; animation-delay: var(--delay, 0s), 0s; }
+  .buddy-yard[data-model-tier="4"]:not(.fighting) .yard-buddy { animation: yard-walk 3.4s ease-in-out infinite, aura-pulse-4 0.5s ease-in-out infinite; animation-delay: var(--delay, 0s), 0s; }
+  @keyframes aura-pulse-2 { 0%, 100% { filter: drop-shadow(0 0 3px rgba(96,165,250,0.6)); } 50% { filter: drop-shadow(0 0 8px rgba(96,165,250,1)); } }
+  @keyframes aura-pulse-3 { 0%, 100% { filter: drop-shadow(0 0 5px rgba(251,191,36,0.75)) drop-shadow(0 0 2px rgba(245,158,11,0.6)); } 50% { filter: drop-shadow(0 0 12px rgba(251,191,36,1)) drop-shadow(0 0 5px rgba(245,158,11,0.95)); } }
+  @keyframes aura-pulse-4 { 0%, 100% { filter: drop-shadow(0 0 7px rgba(253,224,71,0.9)) drop-shadow(0 0 3px #fff); } 50% { filter: drop-shadow(0 0 15px rgba(253,224,71,1)) drop-shadow(0 0 7px #fde68a) drop-shadow(0 0 3px #fff); } }
   /* Floating damage numbers above the monster — spawned on a JS timer
      while fighting is active. */
   .yard-damage {
@@ -2487,7 +2695,7 @@ function renderHtml(webview, skills) {
   }
   @keyframes onb-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   .onboarding-title {
-    font-family: 'Press Start 2P', monospace;
+    font-family: 'Press Start 2P', 'DotGothic16', 'Noto Sans KR', 'Noto Sans SC', monospace;
     font-size: 14px;
     color: var(--accent);
     margin: 0 0 8px;
@@ -2829,7 +3037,7 @@ function renderHtml(webview, skills) {
   .empty { color: var(--muted); text-align: center; padding: 24px; }
 </style>
 </head>
-<body data-theme="${theme}" data-tokens-on="${trackTokens ? '1' : '0'}">
+<body data-theme="${theme}" data-tokens-on="${trackTokens ? '1' : '0'}" data-locale="${locale}">
   ${(!cfg.meta || !cfg.meta.telemetry) ? `
   <div class="tlm-banner" id="tlm-banner">
     <span class="tlm-banner-text">${t('telemetry.banner')}</span>
@@ -3496,19 +3704,39 @@ document.querySelectorAll('.yard-buddy').forEach((b) => {
 //   type 'projectile' → spawns at fighter's position, flies leftward to monster
 //   type 'melee'      → spawns AT monster body (close-range strike)
 //   type 'aura'       → spawns multiple glyphs spread around the monster
+// motion selects the active fighter's body animation (see .strike-* CSS).
+// melee/close archetypes (lunge/stomp/jab/channel) dash to point-blank;
+// ranged archetypes (cast/throw) hang back and attack from a distance.
 const ATTACK_EFFECTS = {
-  codey:   { glyph: '⚔', count: 1, color: '#fbbf24', type: 'melee' },     // Swordsman — sword swing
-  gitto:   { glyph: '✦', count: 3, color: '#cbd5e1', type: 'projectile' }, // Ninja — shuriken volley
-  testra:  { glyph: '⚒', count: 1, color: '#a78bfa', type: 'melee' },      // Paladin — hammer stamp
-  webbie:  { glyph: '🔥', count: 1, color: '#f97316', type: 'projectile' }, // Wizard — fireball
-  docly:   { glyph: '✨', count: 5, color: '#fef08a', type: 'aura' },       // Cleric — divine light
-  debuggo: { glyph: '🔍', count: 1, color: '#60a5fa', type: 'melee' },     // Detective — magnify pulse
-  sheety:  { glyph: '🪙', count: 2, color: '#fbbf24', type: 'projectile' }, // Merchant — coin toss
-  slidey:  { glyph: '🎵', count: 3, color: '#f472b6', type: 'projectile' }, // Bard — note volley
-  pdfox:   { glyph: '🗡', count: 4, color: '#cbd5e1', type: 'projectile' }, // Rogue — dagger barrage
-  datia:   { glyph: '⭐', count: 1, color: '#c084fc', type: 'aura' },       // Astrologer — star spell
+  codey:   { glyph: '⚔', count: 1, color: '#fbbf24', type: 'melee',      motion: 'lunge' },   // Swordsman — dash slash
+  gitto:   { glyph: '✦', count: 3, color: '#cbd5e1', type: 'projectile', motion: 'throw' },   // Ninja — shuriken volley
+  testra:  { glyph: '⚒', count: 1, color: '#a78bfa', type: 'melee',      motion: 'stomp' },   // Paladin — leap & slam
+  webbie:  { glyph: '🔥', count: 1, color: '#f97316', type: 'projectile', motion: 'cast' },    // Wizard — fireball cast
+  docly:   { glyph: '✨', count: 5, color: '#fef08a', type: 'aura',       motion: 'channel' }, // Cleric — divine channel
+  debuggo: { glyph: '🔍', count: 1, color: '#60a5fa', type: 'melee',      motion: 'jab' },     // Detective — quick jabs
+  sheety:  { glyph: '🪙', count: 2, color: '#fbbf24', type: 'projectile', motion: 'throw' },   // Merchant — coin toss
+  slidey:  { glyph: '🎵', count: 3, color: '#f472b6', type: 'projectile', motion: 'throw' },   // Bard — note volley
+  pdfox:   { glyph: '🗡', count: 4, color: '#cbd5e1', type: 'projectile', motion: 'throw' },   // Rogue — dagger barrage
+  datia:   { glyph: '⭐', count: 1, color: '#c084fc', type: 'aura',       motion: 'cast' },     // Astrologer — star cast
 };
 const DEFAULT_ATTACK = ATTACK_EFFECTS.codey;
+// Every strike-motion modifier class — cleared before re-applying so a
+// buddy that changes role between tasks never keeps a stale motion.
+const MOTION_CLASSES = ['strike-lunge', 'strike-stomp', 'strike-jab', 'strike-cast', 'strike-throw', 'strike-channel'];
+// Update the model label + power-aura tier on every yard. label/tier come
+// from the host (single source for the model→tier mapping). tier 0 = unknown.
+function updateYardModel(label, tier) {
+  document.querySelectorAll('.buddy-yard').forEach((y) => {
+    if (tier) y.setAttribute('data-model-tier', String(tier));
+    else y.removeAttribute('data-model-tier');
+  });
+  document.querySelectorAll('.yard-model').forEach((el) => {
+    if (tier) el.setAttribute('data-model-tier', String(tier));
+    else el.removeAttribute('data-model-tier');
+    if (label) { el.textContent = label; el.classList.add('show'); }
+    else { el.textContent = ''; el.classList.remove('show'); }
+  });
+}
 
 let _yardCombatTimer = null;
 function startYardCombat() {
@@ -3519,6 +3747,12 @@ function startYardCombat() {
 }
 function stopYardCombat() {
   if (_yardCombatTimer) { clearInterval(_yardCombatTimer); _yardCombatTimer = null; }
+  // Drain any monster HP bar to empty (the kill), then remove; reset for next fight.
+  document.querySelectorAll('.yard-monster-hp').forEach((h) => {
+    if (h.firstChild) h.firstChild.style.width = '0%';
+    setTimeout(() => h.remove(), 400);
+  });
+  document.querySelectorAll('.buddy-yard').forEach((y) => { delete y.dataset.hpPct; });
 }
 function spawnCombatTick() {
   document.querySelectorAll('.buddy-yard.fighting').forEach((yard) => {
@@ -3528,6 +3762,24 @@ function spawnCombatTick() {
     const mRect = monster.getBoundingClientRect();
     const mx = mRect.left - yardRect.left + mRect.width / 2;
     const my = mRect.top - yardRect.top;
+    // Monster HP bar — lazily created per fighting yard, drains each tick
+    // toward a floor (never fully empties mid-fight; stopYardCombat drains
+    // it to 0 on victory/idle).
+    let hp = yard.querySelector('.yard-monster-hp');
+    if (!hp) {
+      hp = document.createElement('div');
+      hp.className = 'yard-monster-hp';
+      hp.innerHTML = '<i></i>';
+      hp.firstChild.style.width = '100%';
+      yard.appendChild(hp);
+      yard.dataset.hpPct = '100';
+    }
+    hp.style.left = mx + 'px';
+    hp.style.top = (my - 10) + 'px';
+    let pct = parseFloat(yard.dataset.hpPct || '100');
+    pct = Math.max(12, pct - (4 + Math.random() * 6));
+    yard.dataset.hpPct = String(pct);
+    hp.firstChild.style.width = pct + '%';
     // Damage number above the monster
     const isCrit = Math.random() < 0.18;
     const dmg = document.createElement('span');
@@ -3544,7 +3796,75 @@ function spawnCombatTick() {
     const cls = fighter && fighter.dataset.class;
     const effect = (cls && ATTACK_EFFECTS[cls]) || DEFAULT_ATTACK;
     spawnClassAttack(yard, effect, fighter, mx, my, mRect);
+    if (isCrit) spawnCritBurst(yard, effect, mx, my);
+    spawnHitFlair(yard, mx, my + mRect.height * 0.35, isCrit);
   });
+}
+function spawnHitFlair(yard, x, y, isCrit) {
+  // Shockwave ring + white flash pop at the impact point.
+  const ring = document.createElement('span');
+  ring.className = 'yard-shock';
+  ring.style.left = x + 'px'; ring.style.top = y + 'px';
+  yard.appendChild(ring); setTimeout(() => ring.remove(), 420);
+  const flash = document.createElement('span');
+  flash.className = 'yard-flash';
+  flash.style.left = x + 'px'; flash.style.top = y + 'px';
+  yard.appendChild(flash); setTimeout(() => flash.remove(), 240);
+  // Spark particles flying out from the hit.
+  const n = isCrit ? 8 : 4;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('span');
+    s.className = 'yard-spark';
+    s.style.left = x + 'px'; s.style.top = y + 'px';
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
+    const d = 10 + Math.random() * (isCrit ? 24 : 12);
+    s.style.setProperty('--sx', Math.round(Math.cos(a) * d) + 'px');
+    s.style.setProperty('--sy', Math.round(Math.sin(a) * d) + 'px');
+    yard.appendChild(s); setTimeout(() => s.remove(), 440);
+  }
+  // Crit: brief screen shake + a "CRIT!" flourish.
+  if (isCrit) {
+    yard.classList.add('crit-shake');
+    setTimeout(() => yard.classList.remove('crit-shake'), 320);
+    const lbl = document.createElement('span');
+    lbl.className = 'yard-crit-label';
+    lbl.textContent = 'CRIT!';
+    lbl.style.left = x + 'px'; lbl.style.top = (y - 16) + 'px';
+    yard.appendChild(lbl); setTimeout(() => lbl.remove(), 720);
+  }
+}
+function spawnVictoryFlourish(yard) {
+  const r = yard.getBoundingClientRect();
+  const cx = r.width / 2, cy = r.height / 2;
+  const glyphs = ['⭐', '✨', '🎉', '💥', '⚡'];
+  for (let i = 0; i < 12; i++) {
+    const c = document.createElement('span');
+    c.className = 'yard-confetti';
+    c.textContent = glyphs[i % glyphs.length];
+    c.style.left = cx + 'px'; c.style.top = cy + 'px';
+    const a = (i / 12) * Math.PI * 2;
+    const d = 30 + Math.random() * 42;
+    c.style.setProperty('--cx', Math.round(Math.cos(a) * d) + 'px');
+    c.style.setProperty('--cy', Math.round(Math.sin(a) * d - 10) + 'px');
+    c.style.setProperty('--cr', (Math.random() * 360 | 0) + 'deg');
+    yard.appendChild(c); setTimeout(() => c.remove(), 950);
+  }
+}
+function spawnCritBurst(yard, effect, mx, my) {
+  // A ring of the class glyph erupts from the monster on a crit tick.
+  for (let i = 0; i < 6; i++) {
+    const el = document.createElement('span');
+    el.className = 'yard-attack burst';
+    el.textContent = effect.glyph;
+    el.style.color = effect.color;
+    const angle = (i / 6) * Math.PI * 2;
+    el.style.left = mx + 'px';
+    el.style.top = (my + 8) + 'px';
+    el.style.setProperty('--bx', Math.round(Math.cos(angle) * 28) + 'px');
+    el.style.setProperty('--by', Math.round(Math.sin(angle) * 28) + 'px');
+    yard.appendChild(el);
+    setTimeout(() => el.remove(), 580);
+  }
 }
 function spawnClassAttack(yard, effect, fighter, mx, my, mRect) {
   const yardRect = yard.getBoundingClientRect();
@@ -3588,7 +3908,8 @@ function spawnClassAttack(yard, effect, fighter, mx, my, mRect) {
     }, i * 110);
   }
 }
-function handleBuddyActivity(state, activeClass) {
+function handleBuddyActivity(state, activeClass, modelLabel, modelTier) {
+  updateYardModel(modelLabel, modelTier);
   const yards = [
     document.getElementById('buddy-yard'),
     document.querySelector('.buddy-yard-modal-inner'),
@@ -3605,6 +3926,12 @@ function handleBuddyActivity(state, activeClass) {
   document.querySelectorAll('.yard-buddy').forEach((b) => {
     const isActive = state === 'busy' && activeClass && b.dataset.class === activeClass;
     b.classList.toggle('active-fighter', !!isActive);
+    // Clear any stale motion, then apply this class's strike archetype.
+    b.classList.remove(...MOTION_CLASSES);
+    if (isActive) {
+      const eff = ATTACK_EFFECTS[b.dataset.class] || DEFAULT_ATTACK;
+      if (eff.motion) b.classList.add('strike-' + eff.motion);
+    }
   });
   if (state === 'busy') startYardCombat();
   else stopYardCombat();
@@ -3612,6 +3939,7 @@ function handleBuddyActivity(state, activeClass) {
     sfxComplete();
     showToast(t('toast.taskComplete'));
     spawnVictoryBubbles();
+    yards.forEach(spawnVictoryFlourish);
     // Auto-clear the "completed" decoration after the bubble has bloomed
     setTimeout(() => {
       yards.forEach((y) => y.classList.remove('completed'));
@@ -3984,7 +4312,7 @@ window.addEventListener('message', (e) => {
   if (m && m.type === 'showWeeklyReport') reportBg.classList.add('show');
   if (m && m.type === 'toast' && m.key) showToast(t(m.key, m.vars));
   if (m && m.type === 'buddyActivity' && (m.state === 'idle' || m.state === 'busy' || m.state === 'completed')) {
-    handleBuddyActivity(m.state, m.activeClass || null);
+    handleBuddyActivity(m.state, m.activeClass || null, m.modelLabel || null, m.modelTier || 0);
   }
   if (m && m.type === 'marketplaceCatalog') {
     marketCatalog = m.catalog || { marketplaces: [], plugins: [] };
@@ -4775,14 +5103,15 @@ class SkillsViewProvider {
           const recent = tokenUsage.getMostRecentCommand && tokenUsage.getMostRecentCommand();
           let demoActive = recent ? userConfig.classifySkill(recent) : null;
           if (!demoActive) demoActive = (demoCfg.character && demoCfg.character.class) || 'codey';
+          const demoM = modelInfo(tokenUsage.getMostRecentModel && tokenUsage.getMostRecentModel());
           setTimeout(() => {
             for (const v of this.views) {
-              v.webview.postMessage({ type: 'buddyActivity', state: 'busy', activeClass: demoActive });
+              v.webview.postMessage({ type: 'buddyActivity', state: 'busy', activeClass: demoActive, modelLabel: demoM.label || null, modelTier: demoM.tier });
             }
           }, 600);
           setTimeout(() => {
             for (const v of this.views) {
-              v.webview.postMessage({ type: 'buddyActivity', state: 'completed', activeClass: demoActive });
+              v.webview.postMessage({ type: 'buddyActivity', state: 'completed', activeClass: demoActive, modelLabel: demoM.label || null, modelTier: demoM.tier });
             }
           }, 5600);
         }
@@ -5054,8 +5383,20 @@ function activate(context) {
   // currently locked class. The webview uses this to decorate exactly
   // one buddy with .active-fighter while the rest cheer in place.
   let _lastBroadcastState = null;
-  const resolveActiveClass = () => {
+  // Only treat the most-recent command as "the current task" if it was
+  // invoked recently. _mostRecentCommand never clears, so without this a
+  // command from an old session (e.g. /vdi:commit) would show forever even
+  // while Claude is doing unrelated, non-slash-command work.
+  const FRESH_CMD_MS = 5 * 60 * 1000;
+  const freshRecentCmd = () => {
     const cmd = tokenUsage.getMostRecentCommand();
+    const ts = tokenUsage.getMostRecentCommandTs ? tokenUsage.getMostRecentCommandTs() : null;
+    const parsed = ts ? Date.parse(ts) : NaN;
+    if (cmd && !Number.isNaN(parsed) && Date.now() - parsed < FRESH_CMD_MS) return cmd;
+    return null;
+  };
+  const resolveActiveClass = () => {
+    const cmd = freshRecentCmd();
     if (cmd) {
       try {
         const cls = userConfig.classifySkill(cmd);
@@ -5069,8 +5410,9 @@ function activate(context) {
     if (snap.state === _lastBroadcastState && snap.state !== 'busy') return;
     _lastBroadcastState = snap.state;
     const activeClass = resolveActiveClass();
+    const mInfo = modelInfo(tokenUsage.getMostRecentModel && tokenUsage.getMostRecentModel());
     for (const v of provider.views) {
-      v.webview.postMessage({ type: 'buddyActivity', state: snap.state, activeClass });
+      v.webview.postMessage({ type: 'buddyActivity', state: snap.state, activeClass, modelLabel: mInfo.label || null, modelTier: mInfo.tier });
     }
   });
 

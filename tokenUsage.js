@@ -35,6 +35,8 @@ const uuidToParent = new Map(); // any uuid -> parent uuid (parentUuid chain loo
 const fileOffsets = new Map();  // filepath -> last byte processed
 const fileSizes = new Map();    // filepath -> size at last scan (truncation detection)
 let _mostRecentCommand = null;  // Last <command-name> seen in any user line — drives the buddy yard's active fighter selection
+let _mostRecentCommandTs = null; // ISO timestamp of that command line — lets consumers ignore stale (old-session) commands
+let _mostRecentModel = null;     // Last assistant-turn model id — drives the yard model label + power aura
 
 function emptyStats() {
   return {
@@ -56,6 +58,8 @@ function reset() {
   fileOffsets.clear();
   fileSizes.clear();
   _mostRecentCommand = null;
+  _mostRecentCommandTs = null;
+  _mostRecentModel = null;
 }
 
 // Walk parentUuid chain (max ~100 hops to defend against pathological loops)
@@ -74,6 +78,12 @@ function findRootCmd(startUuid) {
 
 function getMostRecentCommand() {
   return _mostRecentCommand;
+}
+function getMostRecentCommandTs() {
+  return _mostRecentCommandTs;
+}
+function getMostRecentModel() {
+  return _mostRecentModel;
 }
 
 function listSessionFiles() {
@@ -115,6 +125,7 @@ function processLine(line, file) {
       const cmd = m[1];
       uuidToCmd.set(obj.uuid, cmd);
       _mostRecentCommand = cmd;
+      _mostRecentCommandTs = obj.timestamp || null;
       const stats = perCommand.get(cmd) || emptyStats();
       stats.invocations += 1;
       stats._sessions = stats._sessions || new Set();
@@ -130,6 +141,7 @@ function processLine(line, file) {
   // Assistant turn — walk the parentUuid chain until we hit a command
   // marker we registered, then attribute the usage to that command.
   if (obj.type === 'assistant' && obj.message && obj.message.usage) {
+    if (obj.message.model) _mostRecentModel = obj.message.model;
     const cmd = findRootCmd(obj.parentUuid);
     if (!cmd) return;
     const u = obj.message.usage;
@@ -282,4 +294,6 @@ module.exports = {
   getActivityState,
   resetActivity,
   getMostRecentCommand,
+  getMostRecentCommandTs,
+  getMostRecentModel,
 };
