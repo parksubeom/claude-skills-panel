@@ -13,3 +13,6 @@ docs/**
 source-icons.png
 assets/pixel-icons/*.svg
 *.vsix
+
+# demo recording sources — build/docs only, never shipped
+assets/demo/**

@@ -43,10 +43,31 @@ Both modes auto-adapt — wide layouts get the full yard, narrow ones collapse t
 
 ---
 
-## What's New in v0.48
+## What's New in v0.59
+
+**⚡ Your buddies power up with the model you're running.** Haiku → Sonnet → Opus → Fable, each tier gets a stronger aura — Fable erupts into a Super-Saiyan-style golden flame with blue lightning arcing across the whole line.
+
+![Model power aura — Haiku, Sonnet, Opus, Fable side by side](https://raw.githubusercontent.com/parksubeom/claude-skills-panel/main/docs/screenshots/demo-aura-tiers.gif)
+
+- **🗡️ Every class fights differently.** Six distinct strike motions — dash-slash, leap-stomp, rapid jabs, spell cast, projectile throw, divine channel. Melee classes close to point-blank; ranged classes hang back and fire.
+- **💥 Real impact.** Shockwave rings, white-hot flashes, spark bursts, a monster HP bar that drains, screen shake + `CRIT!` on critical hits, and a confetti flourish on victory.
+- **🎬 Demo commands for recording.** `Demo Fight (next class)` and `Demo Aura (next model tier)` stage the scene on demand — cycle through every motion and aura without waiting for a real task.
+
+<details><summary><b>v0.54 — UX pass</b></summary>
+
+- **Fixed: the panel no longer steals your clipboard paste.** Firing a card triggered a background re-render ~1.2s later that yanked keyboard focus into the panel's search box — right as you were pasting the copied `/skill` into your terminal. Focus is now only taken when the panel already has it.
+- **Fixed: scroll position survives a refresh** (it used to jump to the top after every card fire), and **an open modal is no longer wiped** mid-interaction — refresh defers until you close it.
+- **Escape closes every modal**, not just three of them.
+- **Quick Bar registration without dragging** — the edit modal (✎) now has a slot picker, so keyboard and trackpad users can use it too.
+
+</details>
+
+<details><summary><b>v0.48 — share & onboarding</b></summary>
 
 - **📤📥 Share a skill, import it in one click.** Every skill is a `SKILL.md` — now you can **📤 Export** any skill to your clipboard from its edit modal (✎), and a teammate **📥 imports** it via `✚ → Import`. Useful skills spread through a DM, a gist, a Slack message — no backend, no account, no copy-paste of file paths.
 - **First-run onboarding that actually *creates* something.** The empty state used to tell newcomers to go hand-write a Markdown file. Its second card is now **"Create your first skill,"** which opens the New Skill modal — a working skill in ten seconds instead of ten minutes.
+
+</details>
 
 <details><summary><b>v0.47</b></summary>
 
@@ -253,6 +274,33 @@ Enable **Settings → Buddy actions** and the yard reacts to whether Claude Code
 - When the task ends: monster fades out, every buddy plays a celebrate hop, a **✓!** bubble floats above each, a 3-tone 8-bit chime fires, and a `🎉 Task complete!` toast appears.
 
 Works with both the Claude Code CLI and the Claude Code IDE extension — both write to the same `~/.claude/projects/` tree.
+
+**Per-class strike motions** — six archetypes, assigned by class: `lunge` (dash slash), `stomp` (leap and slam), `jab` (rapid pokes), `cast` (spell wind-up), `throw` (projectile whip), `channel` (float and pulse). Melee classes dash to point-blank; ranged classes hold position and fire from behind.
+
+**Impact feedback** — shockwave rings, white-hot flashes, spark bursts, a draining monster HP bar, plus screen shake and a `CRIT!` flourish on critical hits. Victory ends with a confetti burst and a brightness flash.
+
+### ⚡ Model power aura
+
+The buddies visibly get stronger with whatever model Claude Code is currently running — read from `message.model` in the session transcript, shown as a label under the yard.
+
+![Fable-tier aura — golden flame and blue lightning](https://raw.githubusercontent.com/parksubeom/claude-skills-panel/main/docs/screenshots/demo-aura-fable.gif)
+
+| Tier | Model | Aura |
+|---|---|---|
+| 1 | Haiku | Soft grey glow |
+| 2 | Sonnet | Blue pulse |
+| 3 | Opus | Gold pulse |
+| 4 | **Fable / Opus 5** | Platinum crackle + golden flame aura + blue lightning arcs + the whole yard glows |
+
+### 🎬 Recording the demos
+
+Two command-palette entries stage the scene so you can capture it without waiting for a real task:
+
+| Command | What it does |
+|---|---|
+| `Claude Skills: 🎬 Demo Fight (next class)` | Starts a fight; run again to rotate the active fighter through every class |
+| `Claude Skills: 🎬 Demo Aura (next model tier)` | Cycles Haiku → Sonnet → Opus → Fable so you can compare auras back to back |
+| `Claude Skills: 🎬 Demo Fight Stop` | Ends with the victory flourish |
 
 ### 🎨 Pixel-art UI
 
