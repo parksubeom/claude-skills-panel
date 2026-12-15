@@ -43,6 +43,10 @@ Both modes auto-adapt — wide layouts get the full yard, narrow ones collapse t
 
 ---
 
+## What's New in v0.60
+
+- **Easier to read.** In ⚙ Settings, **Font → Clear** switches the panel to your editor's UI font and font size instead of the fixed 12px pixel font ([#2](https://github.com/parksubeom/claude-skills-panel/issues/2)). **Card layout → List** shows one skill per row with its full name, so similar long names no longer look the same ([#4](https://github.com/parksubeom/claude-skills-panel/issues/4)). Both default to the current look.
+
 ## What's New in v0.59
 
 **⚡ Your buddies power up with the model you're running.** Haiku → Sonnet → Opus → Fable, each tier gets a stronger aura — Fable erupts into a Super-Saiyan-style golden flame with blue lightning arcing across the whole line.
@@ -159,7 +163,7 @@ New plugin? Just install with `/plugin install <name>@<marketplace>` and it show
 | Click ✚ in toolbar | New skill — scaffold from a template, **✨ Draw with Claude**, or **📥 Import** a shared skill from your clipboard |
 | Click 🛒 in toolbar | Plugin marketplace browser (243+ plugins, one-click install) |
 | Click 📊 in toolbar | Weekly report (activity chart + Top 5 + tokens, exportable) |
-| Click ⚙ in toolbar | Settings (telemetry, token tracking, buddy actions, settings export/import) |
+| Click ⚙ in toolbar | Settings (telemetry, token tracking, font, card layout, buddy actions, settings export/import) |
 
 ### ✚ Create, share & import skills
 

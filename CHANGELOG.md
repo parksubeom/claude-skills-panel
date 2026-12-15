@@ -2,6 +2,28 @@
 
 All notable changes to this extension are documented here.
 
+## [0.60.0] — 2026-12-15
+
+### Added — Font and card layout settings (#2, #4)
+
+Two users reported the panel is hard to read. The pixel fonts blur on
+standard monitors, and every label was a fixed 12px that ignored the
+editor's font size (#2). Skill names were clamped to two lines in the grid,
+so similar long names (`alora-df-...`) looked identical (#4).
+
+Settings (⚙) has two new options. Both default to the current look, so
+nothing changes until you switch.
+
+- **Font: Pixel / Clear.** Clear uses VS Code's UI font
+  (`--vscode-font-family`) and font size (`--vscode-font-size`) with normal
+  antialiasing. Code blocks keep their monospace font.
+- **Card layout: Grid / List.** List shows one skill per row with the full
+  name. The level badge and the ✎ / 💬 buttons move to the right edge of
+  the row. Quick Bar slots are unchanged.
+
+Saved as `meta.font` and `meta.layout` in `~/.claude/skills-panel-config.json`
+(only when set to the non-default value).
+
 ## [0.44.6] — 2026-05-07
 
 ### Changed — Token tracking now shows AVERAGE per run, not cumulative
