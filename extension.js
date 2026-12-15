@@ -569,6 +569,8 @@ function renderHtml(webview, skills) {
   const locale = i18n.resolveLocale((cfg.meta && cfg.meta.locale) || null, vscode.env.language);
   const t = i18n.tFor(locale);
   const theme = userConfig.getTheme();
+  const font = userConfig.getFont();
+  const layout = userConfig.getLayout();
   const customGroups = userConfig.getGroups();
   const trackTokens = !!(cfg.meta && cfg.meta.trackTokens);
   const enriched = skills.map((s) => {
@@ -3108,9 +3110,78 @@ function renderHtml(webview, skills) {
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .empty { color: var(--muted); text-align: center; padding: 24px; }
+
+  /* Readability options (issues #2, #4). Kept at the end of the sheet so
+     they win over the default card rules at equal specificity.
+
+     data-font="clear": the pixel fonts blur on many monitors and the panel
+     ignored the editor's font size (everything was a fixed 12px). Clear mode
+     uses VS Code's own UI font and font size, with normal antialiasing. */
+  body[data-font="clear"] {
+    font-family: var(--vscode-font-family, system-ui, sans-serif);
+    font-size: var(--vscode-font-size, 13px);
+    -webkit-font-smoothing: antialiased;
+    font-smoothing: auto;
+    text-rendering: optimizeLegibility;
+  }
+  body[data-font="clear"] *:not(code):not(kbd):not(pre):not(textarea) { font-family: inherit; letter-spacing: 0; }
+  body[data-font="clear"] .skill-name,
+  body[data-font="clear"] .group h3,
+  body[data-font="clear"] .hover-name,
+  body[data-font="clear"] .hover-desc,
+  body[data-font="clear"] .search {
+    font-size: var(--vscode-font-size, 13px);
+  }
+  body[data-font="clear"] .skill-original,
+  body[data-font="clear"] .group .sub,
+  body[data-font="clear"] .hover-meta,
+  body[data-font="clear"] .hover-hint {
+    font-size: calc(var(--vscode-font-size, 13px) - 1px);
+  }
+
+  /* data-layout="list": grid cards clamp names to two lines, so similar
+     long names (alora-df-...) look identical. List mode shows one skill per
+     row with the full name; level, edit and prompt buttons move to the
+     right edge of the row. */
+  body[data-layout="list"] .grid { grid-template-columns: 1fr; gap: 4px; }
+  body[data-layout="list"] .skill {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    column-gap: 10px;
+    row-gap: 2px;
+    align-items: center;
+    padding: 6px 52px 6px 10px;
+    text-align: left;
+  }
+  /* Everything below is scoped to .skill so quick bar slots keep their look. */
+  body[data-layout="list"] .skill .skill-icon,
+  body[data-layout="list"] .skill .skill-icon-img { grid-row: span 3; justify-self: center; }
+  body[data-layout="list"] .skill .skill-icon { font-size: 20px; }
+  body[data-layout="list"] .skill .skill-icon-img { width: 24px; height: 24px; }
+  body[data-layout="list"] .skill .skill-name {
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: visible;
+  }
+  body[data-layout="list"] .skill .skill-original { margin-top: 0; }
+  body[data-layout="list"] .skill .stars,
+  body[data-layout="list"] .skill .skill-tokens {
+    position: static;
+    grid-column: 2;
+    text-align: left;
+  }
+  body[data-layout="list"] .skill .lv-badge,
+  body[data-layout="list"] .skill .edit-btn,
+  body[data-layout="list"] .skill .prompt-btn {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  body[data-layout="list"] .skill .lv-badge { left: auto; right: 8px; }
+  body[data-layout="list"] .skill .edit-btn { right: 8px; }
+  body[data-layout="list"] .skill .prompt-btn { right: 30px; }
 </style>
 </head>
-<body data-theme="${theme}" data-tokens-on="${trackTokens ? '1' : '0'}" data-locale="${locale}">
+<body data-theme="${theme}" data-tokens-on="${trackTokens ? '1' : '0'}" data-locale="${locale}" data-font="${font}" data-layout="${layout}">
   ${(!cfg.meta || !cfg.meta.telemetry) ? `
   <div class="tlm-banner" id="tlm-banner">
     <span class="tlm-banner-text">${t('telemetry.banner')}</span>
@@ -3353,6 +3424,22 @@ function renderHtml(webview, skills) {
           <button class="btn toggle-btn${!trackTokens ? ' active' : ''}" data-tokens="off" id="tok-off">${t('modal.settings.tokensOff')}</button>
         </div>
         <div class="hint" id="tok-status" style="margin-top:4px;">${t('modal.settings.tokensCurrent', { value: trackTokens ? t('modal.settings.tokensOn') : t('modal.settings.tokensOff') })}</div>
+      </div>
+      <div class="settings-section">
+        <label>${t('modal.settings.font')}</label>
+        <div class="hint">${t('modal.settings.fontHint')}</div>
+        <div class="toggle-group">
+          <button class="btn toggle-btn${font === 'pixel' ? ' active' : ''}" id="font-pixel">${t('modal.settings.fontPixel')}</button>
+          <button class="btn toggle-btn${font === 'clear' ? ' active' : ''}" id="font-clear">${t('modal.settings.fontClear')}</button>
+        </div>
+      </div>
+      <div class="settings-section">
+        <label>${t('modal.settings.layout')}</label>
+        <div class="hint">${t('modal.settings.layoutHint')}</div>
+        <div class="toggle-group">
+          <button class="btn toggle-btn${layout === 'grid' ? ' active' : ''}" id="layout-grid">${t('modal.settings.layoutGrid')}</button>
+          <button class="btn toggle-btn${layout === 'list' ? ' active' : ''}" id="layout-list">${t('modal.settings.layoutList')}</button>
+        </div>
       </div>
       <div class="settings-section">
         <label>${t('modal.settings.buddyActions')}</label>
@@ -5218,6 +5305,20 @@ function setBuddyActions(value) { vscode.postMessage({ type: 'setBuddyActions', 
 if (bactOn) bactOn.addEventListener('click', () => { setBuddyActions('on'); flipTogglePair(bactOn, bactOff, true); });
 if (bactOff) bactOff.addEventListener('click', () => { setBuddyActions('off'); flipTogglePair(bactOn, bactOff, false); });
 
+// Font and card layout (issues #2, #4). Switch the body attribute right away
+// so the change shows before the host re-renders with the saved value.
+const fontPixel = document.getElementById('font-pixel');
+const fontClear = document.getElementById('font-clear');
+function setFont(value) { document.body.dataset.font = value; vscode.postMessage({ type: 'setFont', value }); sfxClick(); }
+if (fontPixel) fontPixel.addEventListener('click', () => { setFont('pixel'); flipTogglePair(fontPixel, fontClear, true); });
+if (fontClear) fontClear.addEventListener('click', () => { setFont('clear'); flipTogglePair(fontPixel, fontClear, false); });
+
+const layoutGrid = document.getElementById('layout-grid');
+const layoutList = document.getElementById('layout-list');
+function setLayout(value) { document.body.dataset.layout = value; vscode.postMessage({ type: 'setLayout', value }); sfxClick(); }
+if (layoutGrid) layoutGrid.addEventListener('click', () => { setLayout('grid'); flipTogglePair(layoutGrid, layoutList, true); });
+if (layoutList) layoutList.addEventListener('click', () => { setLayout('list'); flipTogglePair(layoutGrid, layoutList, false); });
+
 // Footer external links (asWebviewUri/CSP can be picky; route through host)
 const footerRate = document.getElementById('footer-rate');
 const footerIssue = document.getElementById('footer-issue');
@@ -5477,6 +5578,12 @@ class SkillsViewProvider {
         this.refresh();
       } else if (msg.type === 'setTheme' && msg.theme) {
         userConfig.setTheme(msg.theme);
+        this.refresh();
+      } else if (msg.type === 'setFont' && userConfig.FONTS.includes(msg.value)) {
+        userConfig.setFont(msg.value);
+        this.refresh();
+      } else if (msg.type === 'setLayout' && userConfig.LAYOUTS.includes(msg.value)) {
+        userConfig.setLayout(msg.value);
         this.refresh();
       } else if (msg.type === 'addGroup' && msg.name) {
         userConfig.addGroup({ name: msg.name, emoji: msg.emoji });

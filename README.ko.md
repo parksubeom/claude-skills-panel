@@ -44,6 +44,10 @@ Claude Code를 어떻게 쓰는지에 따라 권장 위치가 다릅니다:
 
 ---
 
+## 최신 소식 (v0.60)
+
+- **더 잘 읽히게.** ⚙ 설정에서 **글꼴 → 선명**을 고르면 12px로 고정된 픽셀 글꼴 대신 에디터의 UI 글꼴과 글자 크기를 따릅니다([#2](https://github.com/parksubeom/claude-skills-panel/issues/2)). **카드 배치 → 목록**은 한 줄에 스킬 하나씩 전체 이름을 보여 줘서, 비슷한 긴 이름이 더 이상 똑같아 보이지 않습니다([#4](https://github.com/parksubeom/claude-skills-panel/issues/4)). 둘 다 기본값은 지금 모습 그대로입니다.
+
 ## 최신 소식 (v0.59)
 
 **⚡ 지금 돌리는 모델에 따라 버디들이 강해집니다.** Haiku → Sonnet → Opus → Fable, 티어가 오를수록 오라가 강해지고 — Fable에서는 초사이언급 금색 화염 + 대열 전체를 타고 흐르는 푸른 번개로 각성합니다.

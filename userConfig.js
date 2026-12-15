@@ -437,6 +437,43 @@ function setTheme(theme) {
   return cfg;
 }
 
+// Readability options (issues #2, #4). Defaults keep the original look:
+// the pixel font in a grid of cards.
+//   font 'clear'  -> the editor's UI font and font size, normal antialiasing
+//   layout 'list' -> one skill per row so long names are never cut off
+const FONTS = ['pixel', 'clear'];
+const LAYOUTS = ['grid', 'list'];
+
+function getFont() {
+  const cfg = read();
+  const f = cfg.meta && cfg.meta.font;
+  return FONTS.includes(f) ? f : 'pixel';
+}
+
+function setFont(font) {
+  const cfg = read();
+  if (!cfg.meta) cfg.meta = {};
+  if (FONTS.includes(font) && font !== 'pixel') cfg.meta.font = font;
+  else delete cfg.meta.font;
+  write(cfg);
+  return cfg;
+}
+
+function getLayout() {
+  const cfg = read();
+  const l = cfg.meta && cfg.meta.layout;
+  return LAYOUTS.includes(l) ? l : 'grid';
+}
+
+function setLayout(layout) {
+  const cfg = read();
+  if (!cfg.meta) cfg.meta = {};
+  if (LAYOUTS.includes(layout) && layout !== 'grid') cfg.meta.layout = layout;
+  else delete cfg.meta.layout;
+  write(cfg);
+  return cfg;
+}
+
 // User-defined groups: ordered list of { id, name, emoji? }.
 // Skills can be assigned to a custom group via skills[name].group = id,
 // which overrides the auto-detected user/project/plugin grouping.
@@ -595,6 +632,12 @@ module.exports = {
   setTheme,
   THEMES,
   THEME_LABELS,
+  getFont,
+  setFont,
+  FONTS,
+  getLayout,
+  setLayout,
+  LAYOUTS,
   getGroups,
   setGroups,
   addGroup,
